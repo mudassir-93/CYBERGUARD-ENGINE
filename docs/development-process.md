@@ -1,6 +1,6 @@
 # CyberGuard Development and Verification
 
-This guide reflects the current `master` baseline after PRs #1 through #9, with a follow-up hardening branch under review. The guided dashboard-launch CLI command (PR #7) and manual ThreatFox sync (PR #9) are merged. PR #9 CI passed on Ubuntu and Windows; post-merge master CI is pending. The Windows one-command verification helper passes hosted CI, but owner-PC Npcap/Ollama checks remain pending.
+This guide reflects the current `master` baseline after PRs #1 through #9, with PR #10's local-server hardening and IPv6 sensor changes merged. PR #10 CI passed on Ubuntu and Windows; post-merge master CI is running. A portable Windows ZIP packaging workflow is in progress. The Windows one-command verification helper passes hosted CI, but owner-PC Npcap/Ollama checks remain pending.
 
 ## Source tree
 
