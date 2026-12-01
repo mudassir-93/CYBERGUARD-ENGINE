@@ -248,6 +248,7 @@ this.incidentElements = {
   simulate: document.querySelector('#runCppSimulation'),
   message: document.querySelector('#incidentMessage')
 };
+      this._autoSeeded = false;
     for (const name of Object.getOwnPropertyNames(Object.getPrototypeOf(this))) {
       if (name !== 'constructor') this[name] = this[name].bind(this);
     }
@@ -385,6 +386,10 @@ async loadIncidents() {
       result.incidents.forEach(incident => this.incidentElements.list.append(this.makeIncidentNode(incident)));
     }
     this.setIncidentMessage('SQLite incident store connected.');
+        if (!this._autoSeeded && result.summary.total === 0) {
+          this._autoSeeded = true;
+          await this.generateIncidentDemo();
+        }
   } catch (error) {
     this.incidentElements.summary.textContent = 'API unavailable';
     this.incidentElements.list.replaceChildren();
@@ -408,7 +413,7 @@ async generateIncidentDemo() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Detection ingestion failed');
     }
-    this.setIncidentMessage('Four local demo detections submitted and persisted in SQLite.');
+    this.setIncidentMessage('Four local demo detections submitted and persisted in SQLite. These are simulated examples, not live network findings.');
     await this.loadIncidents();
   } catch (error) {
     this.setIncidentMessage(error.message, true);
