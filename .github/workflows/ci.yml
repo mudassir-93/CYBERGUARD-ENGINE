@@ -64,6 +64,15 @@ jobs:
             throw 'Portable Windows package is unexpectedly small.'
           }
 
+      - name: Upload portable Windows evaluation package
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CyberGuard-Windows-Portable
+          path: ${{ runner.temp }}/cyberguard-portable/CyberGuard-0.1.0-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Configure CMake
         if: runner.os == 'Linux'
         run: cmake -S . -B build -DCYBERGUARD_BUILD_TESTS=ON
