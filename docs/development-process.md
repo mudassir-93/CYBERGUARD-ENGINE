@@ -1,6 +1,6 @@
 # CyberGuard Development and Verification
 
-This guide reflects the current `master` baseline after PRs #1 through #6. The Windows one-command verification helper is merged and passes hosted Windows CI; running it on the owner's PC remains pending. The guided dashboard-launch CLI command is merged through PR #7 and binds only to loopback.
+This guide reflects the current `master` baseline after PRs #1 through #9. The guided dashboard-launch CLI command (PR #7) and manual ThreatFox sync (PR #9) are merged. PR #9 CI passed on Ubuntu and Windows; post-merge master CI is pending. The Windows one-command verification helper passes hosted CI, but owner-PC Npcap/Ollama checks remain pending.
 
 ## Source tree
 
@@ -21,7 +21,7 @@ This guide reflects the current `master` baseline after PRs #1 through #6. The W
 | Explainable deterministic detection rules | Implemented starter heuristics |
 | SQLite incident lifecycle and evidence | Implemented, local-only |
 | Passive IPv4 packet metadata sensor | Optional Scapy adapter; Npcap/libpcap and permissions required |
-| Local IOC catalog and analyst notes | Implemented; explicit imports, exact-match enrichment |
+| Local IOC catalog and analyst notes | Implemented; explicit imports, manual ThreatFox sync, exact-match enrichment |
 | Robust anomaly baseline and Isolation Forest | Implemented as experimental local analysis, not calibrated verdicts |
 | Leakage-aware ML evaluation | Implemented; capture/session-grouped holdout and security metrics, awaiting representative owner data |
 | Local Ollama incident explanation | Optional, read-only, advisory |
