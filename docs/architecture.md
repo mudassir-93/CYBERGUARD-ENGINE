@@ -123,10 +123,11 @@ create_server()
     +-- CyberGuardApplication
             +-- IncidentStore (SQLite repository)
             +-- ThreatIntelStore (SQLite IOC/notes repository)
+                |       +-- injected IncidentStore (explicit cross-repository dependency)
             +-- LiveTrafficMonitor
             |       +-- DetectionWindowEngine
             +-- SimulationBridge
-            +-- local anomaly model lifecycle/cache
+                +-- AnomalyModelService (lazy load, cache, thread-safe scoring)
             +-- optional OllamaAnalyst (read-only incident explanation)
 ```
 
