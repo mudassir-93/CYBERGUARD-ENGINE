@@ -5,12 +5,11 @@ HTTP handlers receive this object from their server instead of reading module gl
 """
 from __future__ import annotations
 
-import os
-import threading
 from pathlib import Path
 from typing import Any, Callable
 
 from ai_analyst import OllamaAnalyst
+from anomaly_service import AnomalyModelService
 from incidents import IncidentStore, default_store
 from live_monitor import LiveTrafficMonitor, list_capture_interfaces
 from simulation_bridge import SimulationBridge
@@ -37,11 +36,7 @@ class CyberGuardApplication:
         self._simulation_bridge = SimulationBridge()
         self._simulation_runner = simulation_runner
         self._interface_provider = interface_provider or list_capture_interfaces
-        self._anomaly_model_path = anomaly_model_path
-        self._anomaly_analyzer = None
-        self._anomaly_model_loaded = False
-        self._loaded_model_path: str | None = None
-        self._anomaly_lock = threading.Lock()
+        self._anomaly_service = AnomalyModelService(anomaly_model_path)
 
     def list_interfaces(self) -> list[dict[str, str]]:
         return self._interface_provider()
@@ -72,36 +67,8 @@ class CyberGuardApplication:
         return self.analyst.explain(incident)
 
     def score_anomaly(self, features: Any) -> dict[str, Any]:
-        model_path = self._anomaly_model_path or os.environ.get("CYBERGUARD_ANOMALY_MODEL")
-        if not model_path:
-            raise RuntimeError(
-                "Set CYBERGUARD_ANOMALY_MODEL to a trusted local Isolation Forest artifact"
-            )
-        try:
-            from ml_isolation_forest import IsolationForestAnalyzer
-        except ImportError as error:
-            raise ImportError(
-                "Install optional ML dependencies from requirements-ml.txt"
-            ) from error
-
-        try:
-            with self._anomaly_lock:
-                if not self._anomaly_model_loaded or self._loaded_model_path != model_path:
-                    self._anomaly_analyzer = IsolationForestAnalyzer.from_file(model_path)
-                    self._loaded_model_path = model_path
-                    self._anomaly_model_loaded = True
-                analyzer = self._anomaly_analyzer
-            return analyzer.score(features)
-        except (ValueError, TypeError):
-            raise
-        except Exception as error:
-            with self._anomaly_lock:
-                self._anomaly_analyzer = None
-                self._anomaly_model_loaded = False
-                self._loaded_model_path = None
-            raise RuntimeError(
-                "Unable to load or score with the configured anomaly model; verify the trusted local artifact and restart the server"
-            ) from error
+        """Score a telemetry sample through the local anomaly-model service."""
+        return self._anomaly_service.score(features)
 
     def close(self) -> None:
         """Stop long-running local resources owned by this application."""
