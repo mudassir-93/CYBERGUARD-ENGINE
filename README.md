@@ -280,7 +280,7 @@ PR #10 (IPv6 passive monitoring and local server hardening) is merged into `mast
 
 The CLI/Ollama readiness milestone is merged in [PR #2](https://github.com/mudassir-93/CYBERGUARD-ENGINE/pull/2), leakage-aware ML evaluation in [PR #3](https://github.com/mudassir-93/CYBERGUARD-ENGINE/pull/3), the Windows verification helper in [PR #4](https://github.com/mudassir-93/CYBERGUARD-ENGINE/pull/4), and the synthetic ML demo dataset in [PR #5](https://github.com/mudassir-93/CYBERGUARD-ENGINE/pull/5). The Windows script is covered by hosted CI; running it on the owner's PC remains pending. The guided CLI dashboard-launch command is merged in [PR #7](https://github.com/mudassir-93/CYBERGUARD-ENGINE/pull/7); it binds only to loopback and starts only on explicit user request.
 
-Physical packet capture still requires host-specific Npcap/libpcap, a supported adapter, and suitable permissions. The optional ML model also requires evaluation against representative, trusted traffic before operational use. See [docs/LIVE_MONITORING.md](docs/LIVE_MONITORING.md), [docs/THREAT_INTELLIGENCE.md](docs/THREAT_INTELLIGENCE.md), and the [release-readiness checklist](docs/RELEASE_READINESS.md).
+Physical packet capture still requires host-specific Npcap/libpcap, a supported adapter, and suitable permissions. The optional ML model also requires evaluation against representative, trusted traffic before operational use. See [docs/LIVE_MONITORING.md](docs/LIVE_MONITORING.md), [docs/THREAT_INTELLIGENCE.md](docs/THREAT_INTELLIGENCE.md), and the [release-readiness checklist](docs/RELEASE_READINESS.md). The Windows CI workflow also builds and uploads a portable evaluation ZIP as a short-lived artifact.
 
 ## Screenshots
 
