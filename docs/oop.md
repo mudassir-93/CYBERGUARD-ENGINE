@@ -270,7 +270,30 @@ Each controller owns its DOM references and event wiring; callbacks are bound to
 
 The actual C++ code structure lives in the `include/` and `src/` folders; backend application composition lives in `backend/application.py`; the browser UI is a separate presentation layer.
 
-## 9. Browser Controller Object Graph
+## 9. Phase 2 Architecture Improvements
+
+Two incremental refactors keep the backend modular without rewriting existing
+behavior:
+
+### Explicit cross-repository dependency
+
+`ThreatIntelStore` previously queried the `incidents` table directly to validate
+incident existence when adding analyst notes. This created a hidden coupling
+between two repositories. It now accepts an optional `incident_store` dependency
+and uses it to validate incident existence through the incident repository's
+public interface. The path-only constructor remains supported for backward
+compatibility. The application composition root injects the incident store.
+
+### Strategy-style anomaly model service
+
+The `CyberGuardApplication` composition root previously inlined the optional
+Isolation Forest model lifecycle: path resolution, lazy loading, caching,
+threading, and error recovery. This cohesive responsibility is now owned by
+`AnomalyModelService` (`backend/anomaly_service.py`). The application delegates
+scoring to the service, so it no longer owns model-library or threading details.
+The service is a strategy-style adapter that can be replaced in tests.
+
+## 10. Browser Controller Object Graph
 
 ```text
 app.js composition root
