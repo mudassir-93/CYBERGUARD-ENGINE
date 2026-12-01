@@ -94,7 +94,7 @@ try {
     @(
         "@echo off",
         "setlocal",
-        "cd /d ""%~dp0""",
+        'cd /d "%~dp0"',
         "python backend\cli.py dashboard",
         "endlocal"
     ) | Set-Content -LiteralPath (Join-Path $StagePath "Run-Dashboard.bat") -Encoding ASCII
@@ -102,7 +102,7 @@ try {
     @(
         "@echo off",
         "setlocal",
-        "cd /d ""%~dp0""",
+        'cd /d "%~dp0"',
         "python backend\cli.py simulate",
         "pause",
         "endlocal"
@@ -111,7 +111,7 @@ try {
     @(
         "@echo off",
         "setlocal",
-        "cd /d ""%~dp0""",
+        'cd /d "%~dp0"',
         "python backend\cli.py doctor",
         "pause",
         "endlocal"
