@@ -11,6 +11,7 @@ from threatfox_feed import ThreatFoxError
 ROOT = Path(__file__).resolve().parent.parent
 MAX_BODY_BYTES = 1_000_000
 STATIC_FILES = frozenset({"index.html", "app.js", "dashboard.css"})
+DASHBOARD_DIST = ROOT / "dashboard" / "dist"
 
 
 class CyberGuardHandler(SimpleHTTPRequestHandler):
@@ -23,10 +24,15 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
         # can never observe an uninitialized application.
         super().setup()
         self.application: CyberGuardApplication = self.server.application
-
     def translate_path(self, path):
-        """Expose only the dashboard assets, never repository files."""
+        """Expose only the dashboard assets, never repository files.
+
+        When the React dashboard is built (dashboard/dist exists), serve it as a
+        single-page app. Otherwise fall back to the legacy static dashboard.
+        """
         requested = unquote(urlsplit(path).path)
+        if DASHBOARD_DIST.is_dir():
+            return self._translate_react(requested)
         if requested in ("", "/"):
             name = "index.html"
         elif requested.startswith("/") and requested.count("/") == 1:
@@ -36,6 +42,29 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
         if name not in STATIC_FILES:
             return str(ROOT / "__cyberguard_not_found__")
         return str(ROOT / name)
+
+    def _translate_react(self, requested: str) -> str:
+        """Resolve a request against the built React dashboard.
+
+        Serves real built assets and applies a single-page-app fallback only for
+        extension-less client routes. File-like or dot-prefixed paths that are not
+        built assets are rejected so the static-file allowlist boundary is preserved.
+        """
+        if requested in ("", "/"):
+            return str(DASHBOARD_DIST / "index.html")
+        relative = requested.lstrip("/")
+        candidate = (DASHBOARD_DIST / relative).resolve()
+        # Only serve files inside the built dashboard directory.
+        if candidate.is_relative_to(DASHBOARD_DIST.resolve()) and candidate.is_file():
+            return str(candidate)
+        # Single-page-app fallback only for extension-less, non-dot client routes.
+        segments = [segment for segment in relative.split("/") if segment]
+        if segments and all("." not in segment for segment in segments):
+            return str(DASHBOARD_DIST / "index.html")
+        return str(ROOT / "__cyberguard_not_found__")
+
+
+
 
     def end_headers(self):
         self.send_header("X-Content-Type-Options", "nosniff")
