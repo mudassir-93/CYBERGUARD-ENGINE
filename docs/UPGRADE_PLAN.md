@@ -1,7 +1,7 @@
 # CyberGuard Engine — Upgrade Plan
 
 
-**Status (1 December 2026):** PRs #1–#9 are merged into `master`. PR #8 post-merge Ubuntu and Windows CI passed in run [46590489723](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46590489723). PR #9's PR CI passed on both platforms in run [45572450810](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45572450810); its post-merge run was cancelled by subsequent documentation pushes, so the merged feature is being revalidated in the hardening branch. IPv6 passive monitoring and local-server hardening are in `feature/ipv6-sensor-local-hardening`; merge only after fresh Ubuntu and Windows CI pass. Owner-PC Npcap/Ollama validation and representative real-world ML evaluation remain outstanding.
+**Status (1 December 2026):** PRs #1–#10 are merged into `master`. PR #10 adds dual-stack passive packet metadata monitoring and hardens the local dashboard server; its Ubuntu and Windows PR CI passed in run [46591175353](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591175353). Post-merge `master` CI run [46591483344](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591483344) is running. A portable Windows evaluation ZIP is being added in `feature/windows-portable-package`; merge only after the Windows packaging job passes. Owner-PC Npcap/Ollama validation, representative real-world ML evaluation, and owner license selection remain outstanding.
 
 **Product direction:** AI-powered network security platform.  
 **Initial environment:** Local network simulator and safe, reproducible attack scenarios.  
@@ -467,7 +467,7 @@ Added a safe, repeatable PowerShell entry point for validating CyberGuard on Win
 **Validation:** PR CI run [45572450810](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45572450810) passed on Ubuntu and Windows. Merge commit: `cee339fec0f984171b2003f7d77e7cd61a6666f8`. Post-merge master CI run [46590534847](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46590534847) is pending.
 
 
-## 25. Local server hardening and dual-stack passive sensor (implementation branch; CI required)
+## 25. Local server hardening and dual-stack passive sensor (implemented; merged through PR #10)
 
 - Refuse non-loopback server bind addresses rather than relying only on documentation and per-request API checks.
 - Serve only `index.html`, `app.js`, and `dashboard.css`; repository source, dotfiles, and documentation are not web-served.
@@ -477,7 +477,7 @@ Added a safe, repeatable PowerShell entry point for validating CyberGuard on Win
 - Capture IPv4 and IPv6 with a dual-stack BPF expression; do not claim VLAN support.
 - Add regression tests for bind restrictions, static file exposure, security headers, IPv6 normalization, and IPv6 fan-out.
 
-**Safety boundary:** The application remains local, unauthenticated, and single-user. Remote authentication, tenant isolation, and production deployment are not implemented. Physical Npcap testing and representative network evaluation remain owner-PC/data validation tasks.
+**Validation:** PR CI run [46591175353](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591175353) passed on Ubuntu and Windows. Merge commit: `40aed005bb7743683deb0de50c73f197b7dea701`. Post-merge master CI run [46591483344](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591483344) is running. The application remains local, unauthenticated, and single-user. Remote authentication and tenant isolation are not part of the local product stage. Physical Npcap testing and representative network evaluation remain owner-PC/data validation tasks.
 
 
 ## 26. Portable Windows evaluation packaging (implementation branch; CI required)
