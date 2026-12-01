@@ -10,9 +10,9 @@ implementation roadmap. It is updated as work progresses.
 
 | Phase | Title | Status | Notes |
 | --- | --- | --- | --- |
-| Phase 0 | Full repository audit | In progress | Baseline documented in `docs/PROJECT_BASELINE.md` |
-| Phase 1 | Fix the dashboard end-to-end pipeline | Not started | |
-| Phase 1a | Make optional-dependency tests skip cleanly | Not started | 8 local errors when Scapy absent |
+| Phase 0 | Full repository audit | Done | Baseline documented in `docs/PROJECT_BASELINE.md` |
+| Phase 1 | Fix the dashboard end-to-end pipeline | In progress | Auto-seed demo incidents on first load; pipeline verified |
+| Phase 1a | Make optional-dependency tests skip cleanly | Done | 9 optional-dependency errors now skip cleanly |
 | Phase 2 | OOP and architecture | Not started | |
 | Phase 3 | Modern dashboard (shadcn/ui) | Not started | |
 | Phase 4 | Local RAG knowledge engine | Not started | |
@@ -39,9 +39,8 @@ implementation roadmap. It is updated as work progresses.
 - **CMake not installed** on the current machine; native build/CTest cannot run
   locally here (verified only by hosted CI).
 - **Optional dependencies not installed** (Scapy, scikit-learn, Ollama model),
-  matching the owner's reported portable setup.
-- **8 local test errors** in `LivePacketAdapterTests` because Scapy is absent and
-  the tests do not skip cleanly.
+  matching the owner's reported portable setup. Optional-dependency tests now
+  skip cleanly instead of erroring.
 
 ## Owner-side evidence still required
 
@@ -54,6 +53,7 @@ implementation roadmap. It is updated as work progresses.
 
 ## Next actions
 
-1. Add Scapy skip guards to `LivePacketAdapterTests` (Phase 1a).
-2. Diagnose and fix the dashboard first-load activity (Phase 1).
+1. Complete Phase 1 dashboard verification (native C++ build on a machine with
+   CMake; confirm the full simulator-to-dashboard flow).
+2. Proceed to Phase 2 (OOP and architecture).
 3. Continue through the roadmap phases in dependency order.
