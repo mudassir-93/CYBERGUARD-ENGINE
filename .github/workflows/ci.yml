@@ -97,6 +97,13 @@ jobs:
         if: runner.os == 'Linux'
         run: node --check app.js
 
+      - name: Build React dashboard
+        if: runner.os == 'Linux'
+        run: |
+          cd dashboard
+          npm install
+          npm run build
+
       - name: Run C++ to SQLite integration
         if: runner.os == 'Linux'
         run: python backend/run_simulation.py
