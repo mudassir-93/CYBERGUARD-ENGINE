@@ -1,6 +1,6 @@
 # CyberGuard Development and Verification
 
-This guide reflects the current `master` baseline after PRs #1 through #9, with PR #10's local-server hardening and IPv6 sensor changes merged. PR #10 CI passed on Ubuntu and Windows; post-merge master CI is running. A portable Windows ZIP packaging workflow is in progress. The Windows one-command verification helper passes hosted CI, but owner-PC Npcap/Ollama checks remain pending.
+This guide reflects the current `master` baseline after PRs #1 through #9, with PR #10's local-server hardening/IPv6 sensor and PR #11's portable Windows package merged. Both PR CI jobs passed on Ubuntu and Windows; PR #10 post-merge master CI passed. PR #11's Windows ZIP artifact was successfully built and uploaded; post-merge master CI is pending. The Windows one-command verification helper passes hosted CI, but owner-PC Npcap/Ollama checks remain pending.
 
 ## Source tree
 
@@ -26,7 +26,7 @@ This guide reflects the current `master` baseline after PRs #1 through #9, with 
 | Leakage-aware ML evaluation | Implemented; capture/session-grouped holdout and security metrics, awaiting representative owner data |
 | Local Ollama incident explanation | Optional, read-only, advisory |
 | Guided CLI | Implemented: doctor, summary, incidents, show, status, simulate, explain, and explicit loopback dashboard launch |
-| Dashboard | Implemented; static-file allowlist and browser security headers; simulator UI and C++ engine remain separate state domains |
+| Dashboard | Implemented; loopback-only, static-file allowlist, browser security headers; simulator UI and C++ engine remain separate state domains |
 | Remote multi-user authentication/authorization | Not implemented; server refuses non-loopback binding |
 | Automatic blocking or response | Not implemented and out of scope for initial local release |
 | Production-calibrated detection | Not implemented |
