@@ -36,8 +36,12 @@ def normalize_indicator(x):
  if not isinstance(tags,list) or len(tags)>30 or any(not isinstance(t,str) or len(t)>50 for t in tags): raise ValueError("Invalid indicator tags")
  return {"type":kind,"value":value,"confidence":confidence,"severity":severity,"source":source.strip(),"description":desc,"tags":sorted(set(t.strip() for t in tags if t.strip())),"first_seen":timestamp(x.get("first_seen"),"first_seen") or datetime.now(timezone.utc).isoformat(timespec="seconds"),"last_seen":timestamp(x.get("last_seen"),"last_seen"),"expires_at":timestamp(x.get("expires_at"),"expires_at")}
 class ThreatIntelStore:
- def __init__(self,path):
+ def __init__(self,path,incident_store=None):
   self.path=Path(path); self.path.parent.mkdir(parents=True,exist_ok=True)
+  # Optional explicit dependency on the incident repository. When injected, the
+  # store uses it to validate incident existence instead of querying the
+  # incidents table directly, keeping the cross-repository dependency explicit.
+  self._incident_store=incident_store
   with self.session() as db:
    db.executescript("""CREATE TABLE IF NOT EXISTS threat_indicators(id INTEGER PRIMARY KEY,type TEXT,value TEXT,confidence INTEGER,severity TEXT,source TEXT,description TEXT,tags_json TEXT,first_seen TEXT,last_seen TEXT,expires_at TEXT,created_at TEXT,UNIQUE(type,value,source)); CREATE INDEX IF NOT EXISTS idx_ioc_value ON threat_indicators(type,value); CREATE TABLE IF NOT EXISTS analyst_notes(id INTEGER PRIMARY KEY,incident_id TEXT NOT NULL REFERENCES incidents(id) ON DELETE CASCADE,note TEXT NOT NULL,author TEXT NOT NULL,created_at TEXT NOT NULL); CREATE INDEX IF NOT EXISTS idx_notes_incident ON analyst_notes(incident_id,id);""")
  def connect(self):
@@ -94,6 +98,11 @@ class ThreatIntelStore:
   if not isinstance(note,str) or not note.strip() or len(note.strip())>2000: raise ValueError("note must contain 1-2000 characters")
   if not isinstance(author,str) or not author.strip() or len(author)>80: raise ValueError("author must contain 1-80 characters")
   now=datetime.now(timezone.utc).isoformat(timespec="seconds")
+  if self._incident_store is not None:
+   if self._incident_store.get_incident(incident_id) is None: return None
+   with self.session() as db:
+    cur=db.execute("INSERT INTO analyst_notes(incident_id,note,author,created_at) VALUES(?,?,?,?)",(incident_id,note.strip(),author.strip(),now))
+   return {"id":cur.lastrowid,"incident_id":incident_id,"note":note.strip(),"author":author.strip(),"created_at":now}
   with self.session() as db:
    if not db.execute("SELECT 1 FROM incidents WHERE id=?",(incident_id,)).fetchone(): return None
    cur=db.execute("INSERT INTO analyst_notes(incident_id,note,author,created_at) VALUES(?,?,?,?)",(incident_id,note.strip(),author.strip(),now))

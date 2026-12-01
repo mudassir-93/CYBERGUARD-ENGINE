@@ -24,4 +24,10 @@ class ThreatIntelTests(unittest.TestCase):
  def test_notes_are_append_only_and_scoped(self):
   incident,_=self.incidents.ingest({"type":"port_scan","source_ip":"10.0.0.20","destination_ip":"10.0.0.10"})
   self.intel.add_note(incident["id"],"Reviewed metadata","analyst-1"); self.assertEqual(self.intel.list_notes(incident["id"])[0]["author"],"analyst-1"); self.assertIsNone(self.intel.add_note("missing","No incident"))
+ def test_injected_incident_store_validates_notes(self):
+  injected=ThreatIntelStore(self.path,incident_store=self.incidents)
+  incident,_=self.incidents.ingest({"type":"port_scan","source_ip":"10.0.0.30","destination_ip":"10.0.0.10"})
+  note=injected.add_note(incident["id"],"Reviewed via injected store","analyst-2")
+  self.assertEqual(note["author"],"analyst-2"); self.assertEqual(injected.list_notes(incident["id"])[0]["note"],"Reviewed via injected store")
+  self.assertIsNone(injected.add_note("missing","No incident"))
 if __name__=="__main__": unittest.main()

@@ -31,7 +31,7 @@ class CyberGuardApplication:
         analyst: OllamaAnalyst | None = None,
     ) -> None:
         self.incidents = incident_store or default_store()
-        self.threat_intelligence = threat_intel or ThreatIntelStore(self.incidents.database_path)
+        self.threat_intelligence = threat_intel or ThreatIntelStore(self.incidents.database_path, incident_store=self.incidents)
         self.live_monitor = live_monitor or LiveTrafficMonitor(self.incidents)
         self.analyst = analyst or OllamaAnalyst()
         self._simulation_bridge = SimulationBridge()
@@ -114,5 +114,5 @@ def create_application(data_directory: str | Path | None = None) -> CyberGuardAp
         store = default_store()
     else:
         store = IncidentStore(Path(data_directory) / "incidents.sqlite3")
-    intel = ThreatIntelStore(store.database_path)
+    intel = ThreatIntelStore(store.database_path, incident_store=store)
     return CyberGuardApplication(incident_store=store, threat_intel=intel)
