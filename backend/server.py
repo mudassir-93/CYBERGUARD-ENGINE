@@ -3,13 +3,14 @@ import ipaddress
 import os
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from application import CyberGuardApplication, create_application
 from threatfox_feed import ThreatFoxError
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_BODY_BYTES = 1_000_000
+STATIC_FILES = frozenset({"index.html", "app.js", "dashboard.css"})
 
 
 class CyberGuardHandler(SimpleHTTPRequestHandler):
@@ -23,6 +24,29 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
         super().setup()
         self.application: CyberGuardApplication = self.server.application
 
+    def translate_path(self, path):
+        """Expose only the dashboard assets, never repository files."""
+        requested = unquote(urlsplit(path).path)
+        if requested in ("", "/"):
+            name = "index.html"
+        elif requested.startswith("/") and requested.count("/") == 1:
+            name = requested[1:]
+        else:
+            name = ""
+        if name not in STATIC_FILES:
+            return str(ROOT / "__cyberguard_not_found__")
+        return str(ROOT / name)
+
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; "
+                         "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; "
+                         "connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
+        super().end_headers()
     def log_message(self, format, *args):
         return
 
@@ -42,16 +66,20 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
             return False
 
     def _body(self):
-        try:
-            length = int(self.headers.get("Content-Length", "0"))
-        except ValueError as error:
-            raise ValueError("Invalid Content-Length") from error
+        raw_length = self.headers.get("Content-Length", "")
+        if not raw_length.isdigit():
+            raise ValueError("Invalid Content-Length")
+        length = int(raw_length)
         if length < 1 or length > MAX_BODY_BYTES:
             raise ValueError("Request body must be between 1 byte and 1 MB")
-        if "application/json" not in self.headers.get("Content-Type", ""):
+        content_type = self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+        if content_type != "application/json":
             raise ValueError("Content-Type must be application/json")
         try:
-            payload = json.loads(self.rfile.read(length))
+            body = self.rfile.read(length)
+            if len(body) != length:
+                raise ValueError("Request body ended before Content-Length bytes were received")
+            payload = json.loads(body)
         except (UnicodeDecodeError, json.JSONDecodeError) as error:
             raise ValueError("Request body must contain valid JSON") from error
         if not isinstance(payload, dict):
@@ -203,7 +231,15 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
 
 def create_server(host: str = "127.0.0.1", port: int = 8000,
                   application: CyberGuardApplication | None = None) -> ThreadingHTTPServer:
-    """Create a server with an explicitly injected application instance."""
+    """Create a loopback-only server with an explicitly injected application."""
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError as error:
+        raise ValueError("CyberGuard server host must be a numeric loopback IP address") from error
+    if not address.is_loopback:
+        raise ValueError("CyberGuard is local-only; bind to 127.0.0.1, not a LAN or public address")
+    if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
+        raise ValueError("port must be an integer between 0 and 65535")
     server = ThreadingHTTPServer((host, port), CyberGuardHandler)
     server.application = application or create_application()
     return server

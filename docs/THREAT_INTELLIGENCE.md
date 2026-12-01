@@ -11,7 +11,7 @@ API:
 
 Set `CYBERGUARD_THREATFOX_API_KEY` to an Auth-Key obtained from the [ThreatFox authentication portal](https://auth.abuse.ch/) before calling the sync endpoint. The adapter uses the documented `get_iocs` API, enforces a 20-second timeout and 5 MB response cap, accepts at most 5,000 rows, keeps only normalized public IP/domain indicators, skips unsupported or malformed records, and assigns a six-month local expiry from first-seen time to limit stale matches. Sync is manual, local-loopback-only, and idempotent through the existing `(type, value, source)` database key. No indicator triggers blocking. ThreatFox community access follows its fair-use policy; commercial use may require the enhanced API. See the [ThreatFox API documentation](https://threatfox.abuse.ch/api/).
 
-Matches compare source/destination IPs and explicit domain/hash fields in evidence. A match is enrichment, not proof of compromise. No match triggers blocking. All API routes (reads and writes) reject non-loopback clients, even if the server is accidentally bound to a public interface. This is a local-use boundary, not user authentication.
+Matches compare source/destination IPv4 or IPv6 addresses and explicit domain/hash fields in evidence. A match is enrichment, not proof of compromise. No match triggers blocking. All API routes (reads and writes) reject non-loopback clients, even if the server is accidentally bound to a public interface. This is a local-use boundary, not user authentication.
 
 ## Explainable anomaly baseline
 

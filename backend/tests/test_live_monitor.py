@@ -140,5 +140,41 @@ class LivePacketAdapterTests(unittest.TestCase):
                     sniffer.assert_not_called()
 
 
+    def test_ipv6_tcp_packet_is_normalized_without_payload(self):
+        from scapy.layers.inet6 import IPv6
+        from scapy.layers.inet import TCP
+        from scapy.packet import Raw
+        packet = IPv6(src="fd00::10", dst="fd00::20") / TCP(dport=443, flags="S") / Raw(load=b"secret")
+        result = packet_observation(packet)
+        self.assertEqual(result["ip_version"], 6)
+        self.assertEqual(result["source_ip"], "fd00::10")
+        self.assertEqual(result["destination_ip"], "fd00::20")
+        self.assertEqual(result["protocol"], "TCP")
+        self.assertEqual(result["destination_port"], 443)
+        self.assertTrue(result["tcp_syn"])
+        self.assertNotIn("secret", str(result))
+
+    def test_ipv6_ula_fanout_is_detected_as_internal_activity(self):
+        engine = DetectionWindowEngine(lateral_threshold=3, dos_threshold=999)
+        results = []
+        for t, destination in enumerate(("fd00::2", "fd00::3", "fd00::4")):
+            results.extend(engine.process({
+                "source_ip": "fd00::20", "destination_ip": destination,
+                "protocol": "TCP", "destination_port": 445, "tcp_syn": True,
+                "packet_bytes": 70,
+            }, now=t))
+        self.assertEqual([item["type"] for item in results], ["lateral_movement"])
+
+    def test_ipv6_global_addresses_are_not_treated_as_internal_fanout(self):
+        engine = DetectionWindowEngine(lateral_threshold=2, dos_threshold=999)
+        results = []
+        for t, destination in enumerate(("2001:4860:4860::8888", "2606:4700:4700::1111")):
+            results.extend(engine.process({
+                "source_ip": "2001:4860:4860::8844", "destination_ip": destination,
+                "protocol": "TCP", "destination_port": 443, "tcp_syn": True,
+                "packet_bytes": 70,
+            }, now=t))
+        self.assertFalse(any(item["type"] == "lateral_movement" for item in results))
+
 if __name__ == "__main__":
     unittest.main()
