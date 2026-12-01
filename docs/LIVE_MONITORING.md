@@ -48,9 +48,9 @@ the dashboard or API to an untrusted network.
 
 ## Detection behavior and limits
 
-The sensor extracts IPv4 or IPv6 source/destination, protocol, TCP/UDP destination
-port, TCP SYN flag, and packet length. Internal fan-out considers RFC1918 IPv4,
-IPv6 unique-local (fc00::/7), and IPv6 link-local (fe80::/10) addresses. Packet payloads are not persisted.
+The sensor extracts IPv4 or IPv6 source/destination, protocol, TCP/UDP destination port,
+TCP SYN flag, and packet length. Internal fan-out considers RFC1918 IPv4, IPv6 unique-local
+(fc00::/7), and IPv6 link-local (fe80::/10) addresses. Packet payloads are not persisted.
 
 - Port scan: distinct TCP SYN destination ports from one source to one
   destination in a 60-second rolling window (default threshold 10).
@@ -64,7 +64,7 @@ The live rules are implemented in the Python `DetectionWindowEngine`; the existi
 capture cannot establish whether an application login succeeded or failed, so
 live brute-force alerts are deliberately not inferred. The existing simulated
 brute-force scenario remains simulation-only. NAT, asymmetric routing, packet
-offload, interface selection, IPv6, VLAN decoding, and capture drops can affect
+offload, interface selection, VLAN decoding, and capture drops can affect
 what is observed. A high packet rate is not by itself proof of a DoS attack.
 
 This is a development foundation, not a production network sensor or IPS.
