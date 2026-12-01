@@ -267,7 +267,7 @@ This is the project’s core implementation layer.
 
 ## Verification
 
-PR #10 (IPv6 passive monitoring and local server hardening) is merged into `master` at `40aed005bb7743683deb0de50c73f197b7dea701`. Its Ubuntu and Windows PR CI passed in run [46591175353](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591175353). Post-merge `master` CI run [46591483344](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591483344) is running; do not mark the merge fully verified until it completes.
+PR #11 (portable Windows evaluation ZIP) is merged into `master` at `03a143cb39c0962af4122d9b9ea94b90ca456f46`. Its Ubuntu and Windows CI passed in run [46591889954](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591889954), which also built and uploaded the 147 KB `CyberGuard-Windows-Portable` artifact. Post-merge `master` CI is pending.
 
 | Check | Verified master baseline |
 | --- | --- |
