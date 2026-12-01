@@ -13,7 +13,7 @@ implementation roadmap. It is updated as work progresses.
 | Phase 0 | Full repository audit | Done | Baseline documented in `docs/PROJECT_BASELINE.md` |
 | Phase 1 | Fix the dashboard end-to-end pipeline | In progress | Auto-seed demo incidents on first load; pipeline verified |
 | Phase 1a | Make optional-dependency tests skip cleanly | Done | 9 optional-dependency errors now skip cleanly |
-| Phase 2 | OOP and architecture | In progress | ThreatIntelStore DI; AnomalyModelService extracted |
+| Phase 2 | OOP and architecture | Done | ThreatIntelStore DI; AnomalyModelService extracted |
 | Phase 3 | Modern dashboard (shadcn/ui) | Not started | |
 | Phase 4 | Local RAG knowledge engine | Not started | |
 | Phase 5 | Discrete structures and graph analysis | Not started | |
