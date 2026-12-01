@@ -267,7 +267,7 @@ This is the project’s core implementation layer.
 
 ## Verification
 
-The latest fully verified post-merge master commit is `6337babefba572d1a10e86c070ee5d864af66f8e`; Ubuntu and Windows both passed in run [45309651274](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45309651274). PR #7 has since merged as `d9c4d9508d87030fa849765dafb3cf078269277e`; its post-merge CI run [45310558781](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45310558781) is queued.
+PR #9 (manual ThreatFox sync) is merged into `master` at `cee339fec0f984171b2003f7d77e7cd61a6666f8`. Its PR CI passed on Ubuntu and Windows in run [45572450810](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45572450810). Post-merge `master` CI run [46590534847](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46590534847) is pending; this merged commit is not yet marked fully verified.
 
 | Check | Verified master baseline |
 | --- | --- |
