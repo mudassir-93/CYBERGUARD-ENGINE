@@ -478,3 +478,14 @@ Added a safe, repeatable PowerShell entry point for validating CyberGuard on Win
 - Add regression tests for bind restrictions, static file exposure, security headers, IPv6 normalization, and IPv6 fan-out.
 
 **Safety boundary:** The application remains local, unauthenticated, and single-user. Remote authentication, tenant isolation, and production deployment are not implemented. Physical Npcap testing and representative network evaluation remain owner-PC/data validation tasks.
+
+
+## 26. Portable Windows evaluation packaging (implementation branch; CI required)
+
+- Add a PowerShell packaging script that configures an isolated production build (tests disabled), compiles the native simulator, and assembles the required Python backend, dashboard assets, documentation, and synthetic example data.
+- Include simple launchers for dashboard, simulation, and setup diagnostics.
+- Produce a versioned ZIP without deleting user files or overwriting an existing archive.
+- Add Windows CI coverage that builds the ZIP and checks that the resulting archive exists and has a plausible size.
+- Clearly state Python and optional capability prerequisites, loopback-only operation, and that this is an evaluation package rather than a signed installer.
+
+**Release blockers not safely auto-decided:** The repository has no LICENSE file, so the owner must choose the license. Real screenshots must come from the actual local UI. Physical Npcap/Ollama validation and representative labelled traffic evaluation require the owner's PC and trusted data. Remote multi-user authentication is intentionally excluded from this local-only product stage.
