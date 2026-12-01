@@ -267,7 +267,7 @@ This is the project’s core implementation layer.
 
 ## Verification
 
-PR #9 (manual ThreatFox sync) is merged into `master` at `cee339fec0f984171b2003f7d77e7cd61a6666f8`. Its PR CI passed on Ubuntu and Windows in run [45572450810](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45572450810). Post-merge `master` CI run [46590534847](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46590534847) is pending; this merged commit is not yet marked fully verified.
+PR #10 (IPv6 passive monitoring and local server hardening) is merged into `master` at `40aed005bb7743683deb0de50c73f197b7dea701`. Its Ubuntu and Windows PR CI passed in run [46591175353](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591175353). Post-merge `master` CI run [46591483344](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591483344) is running; do not mark the merge fully verified until it completes.
 
 | Check | Verified master baseline |
 | --- | --- |
@@ -280,17 +280,11 @@ PR #9 (manual ThreatFox sync) is merged into `master` at `cee339fec0f984171b2003
 
 The CLI/Ollama readiness milestone is merged in [PR #2](https://github.com/mudassir-93/CYBERGUARD-ENGINE/pull/2), leakage-aware ML evaluation in [PR #3](https://github.com/mudassir-93/CYBERGUARD-ENGINE/pull/3), the Windows verification helper in [PR #4](https://github.com/mudassir-93/CYBERGUARD-ENGINE/pull/4), and the synthetic ML demo dataset in [PR #5](https://github.com/mudassir-93/CYBERGUARD-ENGINE/pull/5). The Windows script is covered by hosted CI; running it on the owner's PC remains pending. The guided CLI dashboard-launch command is merged in [PR #7](https://github.com/mudassir-93/CYBERGUARD-ENGINE/pull/7); it binds only to loopback and starts only on explicit user request.
 
-Physical packet capture still requires host-specific Npcap/libpcap, a supported adapter, and suitable permissions. The optional ML model also requires evaluation against representative, trusted traffic before operational use. See [docs/LIVE_MONITORING.md](docs/LIVE_MONITORING.md) and [docs/THREAT_INTELLIGENCE.md](docs/THREAT_INTELLIGENCE.md).
+Physical packet capture still requires host-specific Npcap/libpcap, a supported adapter, and suitable permissions. The optional ML model also requires evaluation against representative, trusted traffic before operational use. See [docs/LIVE_MONITORING.md](docs/LIVE_MONITORING.md), [docs/THREAT_INTELLIGENCE.md](docs/THREAT_INTELLIGENCE.md), and the [release-readiness checklist](docs/RELEASE_READINESS.md). The Windows CI workflow also builds and uploads a portable evaluation ZIP as a short-lived artifact.
 
 ## Screenshots
 
-The browser dashboard presents a simulated network with device cards, packet counters, firewall controls, and live event output.
-
-![CyberGuard dashboard overview](https://via.placeholder.com/1200x700?text=CyberGuard+Dashboard)
-
-![CyberGuard firewall controls](https://via.placeholder.com/1200x500?text=Firewall+Rules+and+Event+Stream)
-
-> These are placeholder visual previews for GitHub presentation. You can replace them with real screenshots from your local environment later.
+Real screenshots will be added after local Windows UI validation. Placeholder images have been removed so the README does not present mock images as product evidence.
 
 ## Project documentation
 

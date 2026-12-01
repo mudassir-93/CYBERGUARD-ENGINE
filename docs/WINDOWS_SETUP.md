@@ -54,3 +54,16 @@ The `doctor` report identifies missing optional dependencies. The verification s
 - Physical Npcap capture and real Ollama inference still require separate tests on the actual target PC.
 
 The script never enables live capture, sends real network traffic, changes firewall rules, or performs automated response.
+
+
+## Portable Windows evaluation package
+
+To build a portable application folder and ZIP archive (the target PC still needs Python 3.10+ and a compatible Visual C++ runtime), run this from the repository root:
+
+```powershell
+.\scripts\package-windows.ps1
+```
+
+The script uses a separate `build-package` directory, configures CMake without test dependencies, builds the native simulator, and creates `dist/CyberGuard-0.1.0-Windows-x64.zip`. It does not delete or overwrite an existing archive; choose another output directory if one already exists. The ZIP contains launchers for the local dashboard, simulator, and setup doctor. It is a portable evaluation bundle, not a signed MSI installer or production deployment.
+
+CI builds this package on Windows, verifies that the ZIP is present and non-trivial in size, and uploads it as the 14-day `CyberGuard-Windows-Portable` workflow artifact. This confirms packaging automation, not execution on every user's PC.
