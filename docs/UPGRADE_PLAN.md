@@ -1,7 +1,7 @@
 # CyberGuard Engine — Upgrade Plan
 
 
-**Status (1 December 2026):** PRs #1–#10 are merged into `master`. PR #10 adds dual-stack passive packet metadata monitoring and hardens the local dashboard server; its Ubuntu and Windows PR CI passed in run [46591175353](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591175353). Post-merge `master` CI run [46591483344](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591483344) is running. A portable Windows evaluation ZIP is being added in `feature/windows-portable-package`; merge only after the Windows packaging job passes. Owner-PC Npcap/Ollama validation, representative real-world ML evaluation, and owner license selection remain outstanding.
+**Status (1 December 2026):** PRs #1–#11 are merged into `master`. PR #10's dual-stack passive sensor and local-server hardening passed Ubuntu/Windows CI and post-merge master CI in run [46591483344](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591483344). PR #11's portable Windows ZIP passed Ubuntu/Windows CI and produced the `CyberGuard-Windows-Portable` artifact in run [46591889954](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591889954). Post-merge master CI after PR #11 is pending. Owner-PC Npcap/Ollama validation, representative real-world ML evaluation, and owner license selection remain outstanding.
 
 **Product direction:** AI-powered network security platform.  
 **Initial environment:** Local network simulator and safe, reproducible attack scenarios.  
@@ -480,12 +480,14 @@ Added a safe, repeatable PowerShell entry point for validating CyberGuard on Win
 **Validation:** PR CI run [46591175353](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591175353) passed on Ubuntu and Windows. Merge commit: `40aed005bb7743683deb0de50c73f197b7dea701`. Post-merge master CI run [46591483344](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591483344) is running. The application remains local, unauthenticated, and single-user. Remote authentication and tenant isolation are not part of the local product stage. Physical Npcap testing and representative network evaluation remain owner-PC/data validation tasks.
 
 
-## 26. Portable Windows evaluation packaging (implementation branch; CI required)
+## 26. Portable Windows evaluation packaging (implemented; merged through PR #11)
 
 - Add a PowerShell packaging script that configures an isolated production build (tests disabled), compiles the native simulator, and assembles the required Python backend, dashboard assets, documentation, and synthetic example data.
 - Include simple launchers for dashboard, simulation, and setup diagnostics.
 - Produce a versioned ZIP without deleting user files or overwriting an existing archive.
 - Add Windows CI coverage that builds the ZIP, checks the archive, and uploads it as a 14-day GitHub Actions artifact.
 - Clearly state Python and optional capability prerequisites, loopback-only operation, and that this is an evaluation package rather than a signed installer.
+
+**Validation:** Ubuntu and Windows CI passed in run [46591889954](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591889954). Windows packaging completed and uploaded artifact `CyberGuard-Windows-Portable` (147 KB; 14-day retention). Merge commit: `03a143cb39c0962af4122d9b9ea94b90ca456f46`.
 
 **Release blockers not safely auto-decided:** The repository has no LICENSE file, so the owner must choose the license. Real screenshots must come from the actual local UI. Physical Npcap/Ollama validation and representative labelled traffic evaluation require the owner's PC and trusted data. Remote multi-user authentication is intentionally excluded from this local-only product stage.
