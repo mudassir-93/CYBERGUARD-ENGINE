@@ -229,6 +229,28 @@ http://localhost:8000/
 
 The browser app shows a visual topology, statistics cards, rule controls, a demo sequence, incident management, and optional live network monitoring. Live capture requires the optional Scapy dependency plus Npcap/libpcap and suitable permissions; see [docs/LIVE_MONITORING.md](docs/LIVE_MONITORING.md). The browser's simulated firewall blocks TCP destination port 23 only inside the demo model.
 
+### Modern React dashboard (optional)
+
+A Vite + React + TypeScript + Tailwind + shadcn/ui + Lucide SOC dashboard lives in
+[`dashboard/`](dashboard/). It provides 12 screens: Overview, Network Topology,
+Network Simulator, Live Monitoring, Incidents, Threat Intelligence, Machine
+Learning, AI Analyst, Knowledge Base, Reports, System Health, and Settings. Every
+screen connects to the real loopback API.
+
+Build it once (requires Node.js):
+
+```powershell
+cd dashboard
+npm install
+npm run build
+```
+
+When `dashboard/dist` exists, the Python server serves the React dashboard at
+`http://localhost:8000/`. Otherwise it falls back to the legacy static dashboard.
+The React dashboard preserves the same loopback-only security boundary: only built
+assets and extension-less client routes are served, and repository files remain
+inaccessible.
+
 ## How to use the simulator
 
 ### Browser simulation
