@@ -7,6 +7,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$PreviousLocation = Get-Location
 
 if ($env:OS -ne "Windows_NT") {
     throw "The portable Windows package script must run on Windows."
@@ -146,5 +147,5 @@ finally {
     if (Test-Path -LiteralPath $StagePath) {
         Remove-Item -LiteralPath $StagePath -Recurse -Force -ErrorAction SilentlyContinue
     }
-    Set-Location $RepositoryRoot
+    Set-Location $PreviousLocation
 }
