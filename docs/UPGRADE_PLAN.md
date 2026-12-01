@@ -485,7 +485,7 @@ Added a safe, repeatable PowerShell entry point for validating CyberGuard on Win
 - Add a PowerShell packaging script that configures an isolated production build (tests disabled), compiles the native simulator, and assembles the required Python backend, dashboard assets, documentation, and synthetic example data.
 - Include simple launchers for dashboard, simulation, and setup diagnostics.
 - Produce a versioned ZIP without deleting user files or overwriting an existing archive.
-- Add Windows CI coverage that builds the ZIP and checks that the resulting archive exists and has a plausible size.
+- Add Windows CI coverage that builds the ZIP, checks the archive, and uploads it as a 14-day GitHub Actions artifact.
 - Clearly state Python and optional capability prerequisites, loopback-only operation, and that this is an evaluation package rather than a signed installer.
 
 **Release blockers not safely auto-decided:** The repository has no LICENSE file, so the owner must choose the license. Real screenshots must come from the actual local UI. Physical Npcap/Ollama validation and representative labelled traffic evaluation require the owner's PC and trusted data. Remote multi-user authentication is intentionally excluded from this local-only product stage.
