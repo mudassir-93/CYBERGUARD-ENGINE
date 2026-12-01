@@ -2,7 +2,7 @@
 
 ## Scope
 
-Live monitoring is an optional, passive IPv4 metadata sensor. It is separate from
+Live monitoring is an optional, passive IPv4/IPv6 metadata sensor. It is separate from
 the deterministic C++ simulator and does not alter firewall rules, block
 traffic, inspect payload contents, or attempt automated response. The existing
 incident workspace receives normalized detections in SQLite.
@@ -48,8 +48,9 @@ the dashboard or API to an untrusted network.
 
 ## Detection behavior and limits
 
-The sensor extracts IPv4 source/destination, protocol, TCP/UDP destination
-port, TCP SYN flag, and packet length. Packet payloads are not persisted.
+The sensor extracts IPv4 or IPv6 source/destination, protocol, TCP/UDP destination
+port, TCP SYN flag, and packet length. Internal fan-out considers RFC1918 IPv4,
+IPv6 unique-local (fc00::/7), and IPv6 link-local (fe80::/10) addresses. Packet payloads are not persisted.
 
 - Port scan: distinct TCP SYN destination ports from one source to one
   destination in a 60-second rolling window (default threshold 10).
@@ -67,3 +68,8 @@ offload, interface selection, IPv6, VLAN decoding, and capture drops can affect
 what is observed. A high packet rate is not by itself proof of a DoS attack.
 
 This is a development foundation, not a production network sensor or IPS.
+
+
+## Local server security boundary
+
+The server refuses non-loopback bind addresses, serves only the dashboard entry point and its two static assets, and sends browser security headers including a restrictive Content Security Policy. It does not provide user authentication, multi-user sessions, or remote access. A reverse proxy or LAN binding must not be used as a workaround; remote deployment requires a separate authenticated design.
