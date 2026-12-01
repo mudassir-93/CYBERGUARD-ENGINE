@@ -1,10 +1,12 @@
 # CyberGuard Engine — Upgrade Plan
 
-**Status:** The initial platform foundations are merged through PR #1 (merge commit `022b310a110794005a1b6cf5e71a6a452c5d9328`). CLI/Ollama readiness is merged through PR #2 (merge commit `34b7fa200526759fa6e1c49d381b433cc5b1e50a`); its post-merge Ubuntu/Windows CI passed in run [45307030414](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45307030414). Leakage-aware ML evaluation is merged through PR #3 (merge commit `6ff5369a1f174e6f45ac58c8d5caf388a089385e`); post-merge Ubuntu/Windows CI passed in run [45307730613](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45307730613). Windows owner verification is merged through PR #4 (merge commit `e4b75c6ca5c3dedf73c3145ad8fad09292aa7591`); post-merge Ubuntu/Windows CI passed in run [45308607131](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45308607131). The synthetic ML demo dataset is merged through PR #5 (merge commit `21fb2996125059bf71bb4c439164951bf707068b`); post-merge Ubuntu/Windows CI passed in run [45308851737](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45308851737). README/roadmap refresh is merged through PR #6 (merge commit `6337babefba572d1a10e86c070ee5d864af66f8e`); post-merge Ubuntu/Windows CI passed in run [45309651274](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45309651274). CLI dashboard launch is merged through PR #7 (merge commit `d9c4d9508d87030fa849765dafb3cf078269277e`); its PR CI run [45310015086](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45310015086) passed on Ubuntu and Windows. Post-merge CI run [45310558781](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45310558781) is queued.  
+
+**Status (1 December 2026):** PRs #1–#9 are merged into `master`. PR #8 refreshed the CLI dashboard milestone documentation (merge `ff7149f04e2e86b1d6f48ad4252d1a5d210ff319`). PR #9 added the safe, operator-triggered ThreatFox sync (merge `cee339fec0f984171b2003f7d77e7cd61a6666f8`); its PR CI passed on Ubuntu and Windows in run [45572450810](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45572450810). Post-merge `master` CI run [46590534847](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46590534847) is pending; do not mark the merged head fully verified until both jobs finish. Owner-PC Npcap/Ollama validation and representative real-world ML evaluation remain outstanding.
+
 **Product direction:** AI-powered network security platform.  
 **Initial environment:** Local network simulator and safe, reproducible attack scenarios.  
 **Baseline branch:** `master`  
-**Current implementation branch:** `feature/cli-dashboard-roadmap-status`
+**Current implementation branch:** `master`
 
 ## 1. Product vision
 
@@ -453,3 +455,13 @@ Added a safe, repeatable PowerShell entry point for validating CyberGuard on Win
 - Covers loopback binding, port validation, and shutdown with automated tests; README and developer guidance are updated.
 
 **Validation:** PR CI run [45310015086](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45310015086) passed on Ubuntu and Windows, including 86 Python tests on Ubuntu and execution of the full Windows verification script. Merge commit: `d9c4d9508d87030fa849765dafb3cf078269277e`. Post-merge CI run [45310558781](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45310558781) is queued.
+
+## 24. Manual ThreatFox community intelligence sync (implemented; merged through PR #9)
+
+- Added a read-only ThreatFox adapter with bounded response size, timeout, input normalization, public-IP filtering, and six-month local expiry.
+- Added explicit operator-triggered sync through a loopback-only API route and dashboard control; no background polling or automatic blocking.
+- Persisted normalized indicators through the existing idempotent SQLite catalog.
+- Added mocked feed, API validation, loopback restriction, and application persistence tests.
+- Requires the operator to configure `CYBERGUARD_THREATFOX_API_KEY`; no secret is stored in the repository.
+
+**Validation:** PR CI run [45572450810](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/45572450810) passed on Ubuntu and Windows. Merge commit: `cee339fec0f984171b2003f7d77e7cd61a6666f8`. Post-merge master CI run [46590534847](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46590534847) is pending.
