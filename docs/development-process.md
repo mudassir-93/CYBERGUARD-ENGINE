@@ -1,6 +1,6 @@
 # CyberGuard Development and Verification
 
-This guide reflects the current `master` baseline after PRs #1 through #9. The guided dashboard-launch CLI command (PR #7) and manual ThreatFox sync (PR #9) are merged. PR #9 CI passed on Ubuntu and Windows; post-merge master CI is pending. The Windows one-command verification helper passes hosted CI, but owner-PC Npcap/Ollama checks remain pending.
+This guide reflects the current `master` baseline after PRs #1 through #9, with a follow-up hardening branch under review. The guided dashboard-launch CLI command (PR #7) and manual ThreatFox sync (PR #9) are merged. PR #9 CI passed on Ubuntu and Windows; post-merge master CI is pending. The Windows one-command verification helper passes hosted CI, but owner-PC Npcap/Ollama checks remain pending.
 
 ## Source tree
 
@@ -20,14 +20,14 @@ This guide reflects the current `master` baseline after PRs #1 through #9. The g
 | Flow aggregation and bounded scenarios | Implemented |
 | Explainable deterministic detection rules | Implemented starter heuristics |
 | SQLite incident lifecycle and evidence | Implemented, local-only |
-| Passive IPv4 packet metadata sensor | Optional Scapy adapter; Npcap/libpcap and permissions required |
+| Passive IPv4/IPv6 packet metadata sensor | Optional Scapy adapter; Npcap/libpcap and permissions required |
 | Local IOC catalog and analyst notes | Implemented; explicit imports, manual ThreatFox sync, exact-match enrichment |
 | Robust anomaly baseline and Isolation Forest | Implemented as experimental local analysis, not calibrated verdicts |
 | Leakage-aware ML evaluation | Implemented; capture/session-grouped holdout and security metrics, awaiting representative owner data |
 | Local Ollama incident explanation | Optional, read-only, advisory |
 | Guided CLI | Implemented: doctor, summary, incidents, show, status, simulate, explain, and explicit loopback dashboard launch |
-| Dashboard | Implemented; simulator UI and C++ engine remain separate state domains |
-| Remote multi-user authentication/authorization | Not implemented |
+| Dashboard | Implemented; static-file allowlist and browser security headers; simulator UI and C++ engine remain separate state domains |
+| Remote multi-user authentication/authorization | Not implemented; server refuses non-loopback binding |
 | Automatic blocking or response | Not implemented and out of scope for initial local release |
 | Production-calibrated detection | Not implemented |
 
