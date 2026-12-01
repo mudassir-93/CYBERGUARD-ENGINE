@@ -1,3 +1,4 @@
+import importlib.util
 import sys
 import unittest
 import tempfile
@@ -7,6 +8,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from live_monitor import DetectionWindowEngine, LiveTrafficMonitor, packet_observation
 from incidents import IncidentStore
+
+# Scapy is an optional dependency. The packet-adapter tests exercise real Scapy
+# packet objects, so they must skip cleanly when Scapy is not installed instead
+# of failing the core suite.
+_SCAPY_AVAILABLE = importlib.util.find_spec("scapy") is not None
 
 
 class LiveDetectionWindowTests(unittest.TestCase):
@@ -67,6 +73,7 @@ class LiveDetectionWindowTests(unittest.TestCase):
 
 
 
+@unittest.skipUnless(_SCAPY_AVAILABLE, "Scapy is not installed; skipping live packet adapter tests")
 class LivePacketAdapterTests(unittest.TestCase):
     def test_tcp_syn_packet_is_normalized_without_payload(self):
         from scapy.layers.inet import IP, TCP

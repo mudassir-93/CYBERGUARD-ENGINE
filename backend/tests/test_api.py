@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import sys
 import tempfile
@@ -9,6 +10,11 @@ from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import server as api_server
+
+# The anomaly-scoring API test requires the optional scikit-learn/joblib stack.
+# It must skip cleanly when those dependencies are absent instead of failing the
+# core API suite.
+_ML_AVAILABLE = importlib.util.find_spec("sklearn") is not None
 
 
 class IncidentApiTests(unittest.TestCase):
@@ -170,6 +176,7 @@ class IncidentApiTests(unittest.TestCase):
                         self.request_json(path, method, payload)
                     self.assertEqual(caught.exception.code, 403)
 
+    @unittest.skipUnless(_ML_AVAILABLE, "optional scikit-learn ML dependencies are not installed")
     def test_anomaly_scoring_api_uses_configured_local_model(self):
         import os
         from unittest.mock import patch
