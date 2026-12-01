@@ -12,9 +12,9 @@
 - [x] Explicit ThreatFox IOC sync with expiry, attribution, and no automatic blocking.
 - [x] Cross-platform CI coverage for Ubuntu and Windows.
 - [x] Windows one-command verification script.
-- [ ] Portable Windows ZIP packaging: implementation in PR #11; require green Windows CI before merge.
+- [x] Portable Windows ZIP packaging merged through PR #11; Ubuntu/Windows CI passed and the 147 KB `CyberGuard-Windows-Portable` artifact was uploaded in [run 46591889954](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591889954). Artifact retention: 14 days.
 
-## Owner-side evidence still required
+## Current post-merge verification\n\n- PR #11 merge commit: `03a143cb39c0962af4122d9b9ea94b90ca456f46`.\n- PR CI passed on Ubuntu and Windows; post-merge master CI is pending.\n\n## Owner-side evidence still required
 
 - [ ] Run `scripts/verify-windows.ps1` on the target Windows PC.
 - [ ] Install Npcap, install `requirements-live.txt`, and verify a selected physical adapter can start and stop capture. The hosted CI uses a mocked sniffer and cannot verify the owner's driver or adapter.
