@@ -228,5 +228,27 @@ class IncidentApiTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 400)
 
 
+    def test_server_refuses_non_loopback_bind_addresses(self):
+        for host in ("0.0.0.0", "192.168.1.10", "8.8.8.8", "localhost"):
+            with self.subTest(host=host):
+                with self.assertRaises(ValueError):
+                    api_server.create_server(host=host, port=0, application=self.application)
+
+    def test_static_server_exposes_only_dashboard_assets(self):
+        for path in ("/README.md", "/backend/server.py", "/.git/config", "/docs/architecture.md",
+                     "/%2e%2e/README.md"):
+            with self.subTest(path=path):
+                with self.assertRaises(HTTPError) as caught:
+                    self.request_json(path)
+                self.assertEqual(caught.exception.code, 404)
+
+    def test_static_dashboard_response_has_security_headers(self):
+        with urlopen(self.base + "/", timeout=3) as response:
+            self.assertEqual(response.status, 200)
+            self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
+            self.assertEqual(response.headers.get("X-Frame-Options"), "DENY")
+            self.assertEqual(response.headers.get("Referrer-Policy"), "no-referrer")
+            self.assertIn("default-src 'self'", response.headers.get("Content-Security-Policy", ""))
+
 if __name__ == "__main__":
     unittest.main()
