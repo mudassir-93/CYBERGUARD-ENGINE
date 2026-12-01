@@ -15,13 +15,17 @@ from typing import Any
 from incidents import IncidentStore
 
 
-_RFC1918 = tuple(ipaddress.ip_network(value) for value in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+_INTERNAL_NETWORKS = tuple(ipaddress.ip_network(value) for value in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
+    "fc00::/7", "fe80::/10",
+))
 
 
 def _is_private(value: str) -> bool:
     try:
         address = ipaddress.ip_address(value)
-        return address.version == 4 and any(address in network for network in _RFC1918)
+        return any(address.version == network.version and address in network
+                   for network in _INTERNAL_NETWORKS)
     except ValueError:
         return False
 
@@ -30,11 +34,17 @@ def packet_observation(packet: Any) -> dict[str, Any] | None:
     """Convert a Scapy packet into a small, payload-free IPv4 observation."""
     try:
         from scapy.layers.inet import IP, TCP, UDP, ICMP
+        from scapy.layers.inet6 import IPv6
     except ImportError as error:
         raise RuntimeError("Live capture requires Scapy. Install it with: pip install -r requirements-live.txt") from error
-    if not packet.haslayer(IP):
+    if packet.haslayer(IP):
+        ip = packet[IP]
+        ip_version = 4
+    elif packet.haslayer(IPv6):
+        ip = packet[IPv6]
+        ip_version = 6
+    else:
         return None
-    ip = packet[IP]
     protocol, port, syn = "OTHER", None, False
     if packet.haslayer(TCP):
         tcp = packet[TCP]
@@ -48,9 +58,11 @@ def packet_observation(packet: Any) -> dict[str, Any] | None:
             port = None
     elif packet.haslayer(ICMP):
         protocol = "ICMP"
+    elif ip_version == 6 and int(getattr(ip, "nh", 0)) == 58:
+        protocol = "ICMPv6"
     return {
         "source_ip": str(ip.src), "destination_ip": str(ip.dst),
-        "protocol": protocol, "destination_port": port,
+        "ip_version": ip_version, "protocol": protocol, "destination_port": port,
         "tcp_syn": syn, "packet_bytes": int(len(packet)),
     }
 
@@ -221,7 +233,7 @@ class LiveTrafficMonitor:
             self._last_error = None
             self._interface = interface
             self._started_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-            self._sniffer = AsyncSniffer(iface=interface, filter="ip", prn=self._on_packet, store=False)
+            self._sniffer = AsyncSniffer(iface=interface, filter="ip or ip6", prn=self._on_packet, store=False)
             try:
                 self._sniffer.start()
             except Exception as error:
