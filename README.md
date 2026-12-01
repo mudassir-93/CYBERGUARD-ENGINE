@@ -6,9 +6,9 @@
 [![Status](https://img.shields.io/badge/Status-Local%20Simulation-success.svg)](https://github.com/mudassir-93/CYBERGUARD-ENGINE)
 [![License](https://img.shields.io/badge/License-Not%20specified-lightgrey.svg)](https://github.com/mudassir-93/CYBERGUARD-ENGINE)
 
-CyberGuard Engine is an educational, local-first network-security workspace built around a C++20 network simulator. It models packet routing and firewall enforcement, aggregates network flows, generates bounded threat scenarios, and runs explainable detection heuristics. An optional Python sensor can passively capture IPv4 packet metadata from a selected local interface.
+CyberGuard Engine is an educational, local-first network-security workspace built around a C++20 network simulator. It models packet routing and firewall enforcement, aggregates network flows, generates bounded threat scenarios, and runs explainable detection heuristics. An optional Python sensor can passively capture IPv4 and IPv6 packet metadata from a selected local interface.
 
-This project is intended for learning, demonstration, and academic review. The simulator does not send real traffic. Optional live monitoring passively reads packet metadata from a selected interface; it does not modify or block traffic. The application is designed to run locally.
+This project is intended for learning, demonstration, and academic review. The simulator does not send real traffic. Optional live monitoring passively reads IPv4/IPv6 packet metadata from a selected interface; it does not modify or block traffic. The dashboard server is loopback-only and serves only its required static assets. The application is designed to run locally.
 
 ## Overview
 
