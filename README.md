@@ -284,13 +284,7 @@ Physical packet capture still requires host-specific Npcap/libpcap, a supported 
 
 ## Screenshots
 
-The browser dashboard presents a simulated network with device cards, packet counters, firewall controls, and live event output.
-
-![CyberGuard dashboard overview](https://via.placeholder.com/1200x700?text=CyberGuard+Dashboard)
-
-![CyberGuard firewall controls](https://via.placeholder.com/1200x500?text=Firewall+Rules+and+Event+Stream)
-
-> These are placeholder visual previews for GitHub presentation. You can replace them with real screenshots from your local environment later.
+Real screenshots will be added after local Windows UI validation. Placeholder images have been removed so the README does not present mock images as product evidence.
 
 ## Project documentation
 
