@@ -15,6 +15,7 @@ from live_monitor import LiveTrafficMonitor, list_capture_interfaces
 from simulation_bridge import SimulationBridge
 from threat_intel import ThreatIntelStore
 from rag.factory import build_rag_services
+from graph.graph_service import GraphAnalysisService
 
 
 class CyberGuardApplication:
@@ -39,6 +40,7 @@ class CyberGuardApplication:
         self._interface_provider = interface_provider or list_capture_interfaces
         self._anomaly_service = AnomalyModelService(anomaly_model_path)
         self._rag = None
+        self._graph_service = GraphAnalysisService()
 
     def list_interfaces(self) -> list[dict[str, str]]:
         return self._interface_provider()
@@ -85,6 +87,17 @@ class CyberGuardApplication:
         if self._rag is None:
             raise RuntimeError("RAG knowledge engine is not configured")
         return self._rag["ingestion"].ingest(identifiers)
+
+    def graph_analyze(self) -> dict[str, Any]:
+        """Analyze all incidents with graph and discrete structures."""
+        return self._graph_service.analyze(self.incidents.list_incidents(limit=200))
+
+    def graph_incident(self, incident_id: str) -> dict[str, Any]:
+        """Analyze a single incident with evidence tree and policy."""
+        incident = self.incidents.get_incident(incident_id)
+        if incident is None:
+            raise KeyError("Incident not found")
+        return self._graph_service.incident_analysis(incident)
 
     def rag_status(self) -> dict[str, Any]:
         """Return RAG store status."""

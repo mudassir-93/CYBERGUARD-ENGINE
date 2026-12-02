@@ -121,6 +121,17 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
             return self._json(403, {"error": "CyberGuard API is restricted to local clients"})
         if parsed.path == "/api/rag/status":
             return self._json(200, self.application.rag_status())
+        if parsed.path == "/api/graph/analyze":
+            try:
+                return self._json(200, self.application.graph_analyze())
+            except (ValueError, TypeError) as error:
+                return self._json(400, {"error": str(error)})
+        if parsed.path.startswith("/api/graph/incidents/"):
+            incident_id = parsed.path.rsplit("/", 1)[-1]
+            try:
+                return self._json(200, self.application.graph_incident(incident_id))
+            except KeyError:
+                return self._json(404, {"error": "Incident not found"})
         if parsed.path == "/api/health":
             return self._json(200, {"status": "ok", "service": "cyberguard-local-api"})
         if parsed.path == "/api/live/status":

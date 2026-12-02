@@ -275,5 +275,16 @@ class IncidentApiTests(unittest.TestCase):
         self.assertTrue(body["evidence_sufficient"])
         query.query.assert_called_once()
 
+    def test_graph_analyze_returns_structured_analysis(self):
+        status, body = self.request_json("/api/graph/analyze")
+        self.assertEqual(status, 200)
+        self.assertIn("graph", body)
+        self.assertIn("adjacency", body)
+
+    def test_graph_incident_reports_missing(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/api/graph/incidents/CG-NOTREAL")
+        self.assertEqual(caught.exception.code, 404)
+
 if __name__ == "__main__":
     unittest.main()
