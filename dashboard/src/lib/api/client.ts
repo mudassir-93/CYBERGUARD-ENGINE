@@ -1,4 +1,4 @@
-﻿// Thin typed client for the CyberGuard loopback API.
+// Thin typed client for the CyberGuard loopback API.
 // All requests go to the same origin; in development Vite proxies /api to the
 // Python backend on 127.0.0.1:8000.
 
@@ -124,6 +124,17 @@ export const api = {
     request<{ result: Record<string, unknown> }>("/api/anomaly/score", {
       method: "POST",
       body: JSON.stringify({ features }),
+    }),
+  ragStatus: () => request<{ configured: boolean; chunks: number }>("/api/rag/status"),
+  ragQuery: (question: string, limit?: number) =>
+    request<{ answer: string; citations: string[]; evidence_sufficient: boolean; model: string }>("/api/rag/query", {
+      method: "POST",
+      body: JSON.stringify({ question, limit }),
+    }),
+  ragIngest: (identifiers?: string[]) =>
+    request<{ documents_indexed: number; chunks_total: number }>("/api/rag/ingest", {
+      method: "POST",
+      body: JSON.stringify({ identifiers }),
     }),
   explainIncident: (incidentId: string) =>
     request<{ model: string; explanation: string }>("/api/analyst/explain", {
