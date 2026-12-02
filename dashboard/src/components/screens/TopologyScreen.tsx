@@ -1,62 +1,148 @@
-﻿import { Network } from "lucide-react"
+﻿import { useEffect, useState } from "react"
+import { Network, RefreshCw } from "lucide-react"
+import { api } from "@/lib/api/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 
-const DEVICES = [
-  { name: "Internet", ip: "203.0.113.1", kind: "gateway" },
-  { name: "Router", ip: "10.0.0.1", kind: "router" },
-  { name: "Firewall", ip: "10.0.0.2", kind: "firewall" },
-  { name: "Server", ip: "10.0.0.10", kind: "server" },
-  { name: "PC-01", ip: "10.0.0.20", kind: "pc" },
-  { name: "PC-02", ip: "10.0.0.21", kind: "pc" },
-  { name: "PC-03", ip: "10.0.0.22", kind: "pc" },
-  { name: "PC-04", ip: "10.0.0.23", kind: "pc" },
-  { name: "PC-05", ip: "10.0.0.24", kind: "pc" },
-]
+interface GraphAnalysis {
+  graph?: {
+    nodes: number
+    edges: number
+    fan_out_hosts: Array<{ host: string; fan_out: number; destinations: string[] }>
+    fan_in_hosts: Array<{ host: string; fan_in: number; sources: string[] }>
+  }
+  adjacency?: Record<string, string[]>
+}
 
 export function TopologyScreen() {
+  const [analysis, setAnalysis] = useState<GraphAnalysis | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+
+  async function load() {
+    try {
+      setAnalysis(await api.graphAnalyze())
+      setMessage(null)
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Unable to load graph analysis")
+    }
+  }
+
+  useEffect(() => {
+    load()
+  }, [])
+
+  const graph = analysis?.graph
+  const adjacency = analysis?.adjacency ?? {}
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Network Topology</h1>
-        <p className="text-sm text-muted-foreground">
-          Simulated internal network model. This is a presentation model, not a live network connection.
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Network Topology</h1>
+          <p className="text-sm text-muted-foreground">
+            Host communication graph built from incident data. Detects fan-out (host sweeps) and fan-in (targets).
+          </p>
+        </div>
+        <Button variant="outline" onClick={load}>
+          <RefreshCw className="h-4 w-4" /> Refresh
+        </Button>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Registered devices</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {DEVICES.map((device) => (
-              <div key={device.name} className="flex items-center gap-3 rounded-md border p-3">
-                <div className="flex h-9 w-9 items-center justify-center rounded-md bg-muted">
-                  <Network className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="font-medium">{device.name}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {device.ip} · {device.kind}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+      {message && <div className="rounded-md border bg-muted p-3 text-sm">{message}</div>}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Internal network</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            The internal mesh uses 10.0.0.0/24. The Internet symbol is not a registered C++ device. The browser
-            topology is a presentation model and does not share packet-routing state with the native C++ program.
-          </p>
-        </CardContent>
-      </Card>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Hosts</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{graph?.nodes ?? 0}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Communication edges</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{graph?.edges ?? 0}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">Fan-out hosts</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{graph?.fan_out_hosts?.length ?? 0}</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Network className="h-4 w-4" /> Host communication graph
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {Object.keys(adjacency).length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No host communication observed yet. Generate demo incidents or run the C++ simulation to build the graph.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {Object.entries(adjacency).map(([host, neighbors]) => (
+                  <div key={host} className="rounded-md border p-3">
+                    <div className="font-medium">{host}</div>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      → {neighbors.length > 0 ? neighbors.join(", ") : "no outbound communication"}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Fan-out and fan-in</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <h3 className="text-sm font-medium">Fan-out hosts (host sweeps)</h3>
+              {!graph?.fan_out_hosts?.length ? (
+                <p className="text-sm text-muted-foreground">No hosts exceeded the fan-out threshold.</p>
+              ) : (
+                <div className="mt-2 space-y-2">
+                  {graph.fan_out_hosts.map((item) => (
+                    <div key={item.host} className="flex items-center justify-between rounded-md border p-2">
+                      <span className="text-sm">{item.host}</span>
+                      <Badge variant="warning">{item.fan_out} destinations</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div>
+              <h3 className="text-sm font-medium">Fan-in hosts (potential targets)</h3>
+              {!graph?.fan_in_hosts?.length ? (
+                <p className="text-sm text-muted-foreground">No hosts received from many distinct sources.</p>
+              ) : (
+                <div className="mt-2 space-y-2">
+                  {graph.fan_in_hosts.map((item) => (
+                    <div key={item.host} className="flex items-center justify-between rounded-md border p-2">
+                      <span className="text-sm">{item.host}</span>
+                      <Badge variant="destructive">{item.fan_in} sources</Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   )
 }

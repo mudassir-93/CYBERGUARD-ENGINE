@@ -125,6 +125,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ features }),
     }),
+  graphAnalyze: () => request<Record<string, unknown>>("/api/graph/analyze"),
+  graphIncident: (id: string) => request<Record<string, unknown>>(`/api/graph/incidents/${encodeURIComponent(id)}`),
   ragStatus: () => request<{ configured: boolean; chunks: number }>("/api/rag/status"),
   ragQuery: (question: string, limit?: number) =>
     request<{ answer: string; citations: string[]; evidence_sufficient: boolean; model: string }>("/api/rag/query", {
