@@ -16,7 +16,7 @@ implementation roadmap. It is updated as work progresses.
 | Phase 2 | OOP and architecture | Done | ThreatIntelStore DI; AnomalyModelService extracted |
 | Phase 3 | Modern dashboard (shadcn/ui) | Done | React SOC dashboard built and served; 12 screens |
 | Phase 4 | Local RAG knowledge engine | Done | RAG engine built; AI Analyst integrated |
-| Phase 5 | Discrete structures and graph analysis | Not started | |
+| Phase 5 | Discrete structures and graph analysis | In progress | Graph, set, FSM, tree, logic modules built |
 | Phase 6 | Machine learning | Not started | |
 | Phase 7 | Security and reliability | Not started | |
 | Phase 8 | Windows experience | Not started | |
