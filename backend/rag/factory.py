@@ -1,0 +1,59 @@
+﻿"""Factory that wires the RAG knowledge engine with sensible defaults."""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from .chunker import DocumentChunker
+from .context import CitationBuilder, ContextAssembler
+from .embeddings import OllamaEmbeddingProvider
+from .llm import OllamaLLMProvider
+from .loaders import DirectoryKnowledgeSource, DocumentNormalizer
+from .retrievers import HybridRetriever, StoreKeywordRetriever, StoreVectorRetriever
+from .service import KnowledgeIngestionService, RAGQueryService
+from .validator import GroundedAnswerValidator
+from .vector_store import VectorStore
+
+
+def default_knowledge_root() -> Path:
+    """Return the default knowledge base directory (repo docs)."""
+    return Path(__file__).resolve().parents[2] / "docs"
+
+
+def build_rag_services(
+    data_directory: str | Path | None = None,
+    knowledge_root: str | Path | None = None,
+) -> dict[str, object]:
+    """Build a fully wired RAG service bundle.
+
+    Returns a dict with "store", "ingestion", and "query" keys. The Ollama
+    providers are constructed lazily so the rest of the app works without Ollama.
+    """
+    base = Path(data_directory) if data_directory else Path(
+        os.environ.get("CYBERGUARD_DATA_DIR", Path(__file__).resolve().parents[2] / "data")
+    )
+    store = VectorStore(base / "rag.sqlite3")
+    embeddings = OllamaEmbeddingProvider()
+    llm = OllamaLLMProvider()
+    vector = StoreVectorRetriever(store)
+    keyword = StoreKeywordRetriever(store)
+    hybrid = HybridRetriever(vector, keyword)
+    ingestion = KnowledgeIngestionService(
+        source=DirectoryKnowledgeSource(knowledge_root or default_knowledge_root()),
+        normalizer=DocumentNormalizer(),
+        chunker=DocumentChunker(),
+        embeddings=embeddings,
+        store=store,
+    )
+    query = RAGQueryService(
+        store=store,
+        embeddings=embeddings,
+        vector_retriever=vector,
+        keyword_retriever=keyword,
+        hybrid_retriever=hybrid,
+        context_assembler=ContextAssembler(),
+        citation_builder=CitationBuilder(),
+        llm=llm,
+        validator=GroundedAnswerValidator(),
+    )
+    return {"store": store, "ingestion": ingestion, "query": query}

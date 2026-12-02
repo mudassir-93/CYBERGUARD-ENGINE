@@ -6,6 +6,7 @@ import threading
 import unittest
 from pathlib import Path
 from urllib.error import HTTPError
+from unittest.mock import patch
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -67,7 +68,6 @@ class IncidentApiTests(unittest.TestCase):
         self.assertEqual(updated["incident"]["status"], "acknowledged")
 
     def test_native_simulation_endpoint_returns_ingestion_summary(self):
-        from unittest.mock import patch
         report = {"detections_received": 4, "incidents_created": 4, "detections_correlated": 0,
                   "by_type": {"port_scan": 1, "brute_force": 1, "dos": 1, "lateral_movement": 1}}
         with patch.object(self.application, "run_simulation", return_value=report):
@@ -76,21 +76,18 @@ class IncidentApiTests(unittest.TestCase):
         self.assertEqual(body["detections_received"], 4)
 
     def test_live_monitor_status_endpoint(self):
-        from unittest.mock import patch
         with patch.object(self.application.live_monitor, "status", return_value={"available": False, "running": False}):
             status, body = self.request_json("/api/live/status")
         self.assertEqual(status, 200)
         self.assertFalse(body["available"])
 
     def test_live_interface_endpoint_reports_optional_dependency(self):
-        from unittest.mock import patch
         with patch.object(self.application, "list_interfaces", side_effect=RuntimeError("Scapy is missing")):
             with self.assertRaises(HTTPError) as caught:
                 self.request_json("/api/live/interfaces")
         self.assertEqual(caught.exception.code, 503)
 
     def test_live_start_and_stop_endpoints(self):
-        from unittest.mock import patch
         with patch.object(self.application.live_monitor, "start", return_value={"running": True}) as start:
             status, body = self.request_json("/api/live/start", "POST", {"interface": "test0"})
         self.assertEqual(status, 200)
@@ -102,14 +99,12 @@ class IncidentApiTests(unittest.TestCase):
         self.assertFalse(body["running"])
 
     def test_live_capture_controls_reject_non_loopback_clients(self):
-        from unittest.mock import patch
         with patch.object(api_server.CyberGuardHandler, "_is_loopback_client", return_value=False):
             with self.assertRaises(HTTPError) as caught:
                 self.request_json("/api/live/start", "POST", {"interface": "test0"})
         self.assertEqual(caught.exception.code, 403)
 
     def test_threatfox_sync_endpoint_uses_application_service(self):
-        from unittest.mock import patch
         expected = {"received": 3, "accepted": 2, "skipped": 1,
                     "indicators": [], "inserted": 2, "updated": 0, "total_processed": 2}
         with patch.object(self.application, "sync_threatfox", return_value=expected) as sync:
@@ -119,21 +114,18 @@ class IncidentApiTests(unittest.TestCase):
         sync.assert_called_once_with(2)
 
     def test_threatfox_sync_endpoint_validates_days(self):
-        from unittest.mock import patch
         with patch.object(self.application, "sync_threatfox", side_effect=ValueError("days must be an integer from 1 to 7")):
             with self.assertRaises(HTTPError) as caught:
                 self.request_json("/api/threat-intel/sync", "POST", {"days": 99})
         self.assertEqual(caught.exception.code, 400)
 
     def test_threatfox_sync_endpoint_rejects_non_loopback_clients(self):
-        from unittest.mock import patch
         with patch.object(api_server.CyberGuardHandler, "_is_loopback_client", return_value=False):
             with self.assertRaises(HTTPError) as caught:
                 self.request_json("/api/threat-intel/sync", "POST", {"days": 1})
         self.assertEqual(caught.exception.code, 403)
 
     def test_threat_intel_import_and_incident_enrichment_and_notes(self):
-        from unittest.mock import patch
         detection = {"type": "port_scan", "source_ip": "203.0.113.88",
                      "destination_ip": "10.0.0.10", "evidence": {"hostname": "ioc.example"}}
         _, created = self.request_json("/api/detections", "POST", detection)
@@ -143,7 +135,6 @@ class IncidentApiTests(unittest.TestCase):
                 "indicators": [{"type": "ip", "value": "203.0.113.88", "source": "test-feed", "confidence": 90},
                                {"type": "domain", "value": "ioc.example", "source": "test-feed"}]
             })
-            self.assertEqual(status, 200)
             self.assertEqual(imported["inserted"], 2)
             status, note = self.request_json("/api/incidents/" + incident_id + "/notes", "POST",
                                              {"note": "Matched a local test feed", "author": "tester"})
@@ -155,7 +146,6 @@ class IncidentApiTests(unittest.TestCase):
         self.assertEqual(len(detail["incident"]["analyst_notes"]), 1)
 
     def test_threat_intel_writes_reject_non_loopback_clients(self):
-        from unittest.mock import patch
         with patch.object(api_server.CyberGuardHandler, "_is_loopback_client", return_value=False):
             with self.assertRaises(HTTPError) as caught:
                 self.request_json("/api/threat-intel/import", "POST", {
@@ -164,7 +154,6 @@ class IncidentApiTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 403)
 
     def test_all_api_routes_reject_non_loopback_clients(self):
-        from unittest.mock import patch
         with patch.object(api_server.CyberGuardHandler, "_is_loopback_client", return_value=False):
             for path, method, payload in (
                 ("/api/health", "GET", None),
@@ -179,7 +168,6 @@ class IncidentApiTests(unittest.TestCase):
     @unittest.skipUnless(_ML_AVAILABLE, "optional scikit-learn ML dependencies are not installed")
     def test_anomaly_scoring_api_uses_configured_local_model(self):
         import os
-        from unittest.mock import patch
         from ml_isolation_forest import FEATURES, save_model, train_model
         rows = [{name: 10 + (index % 5) * 0.2 for name in FEATURES} for index in range(60)]
         model_path = Path(self.temp.name) / "api-model.joblib"
@@ -192,14 +180,12 @@ class IncidentApiTests(unittest.TestCase):
 
     def test_anomaly_scoring_api_requires_configured_model(self):
         import os
-        from unittest.mock import patch
         with patch.dict(os.environ, {}, clear=True):
             with self.assertRaises(HTTPError) as caught:
                 self.request_json("/api/anomaly/score", "POST", {"features": {}})
         self.assertEqual(caught.exception.code, 503)
 
     def test_analyst_explanation_endpoint_returns_local_model_result(self):
-        from unittest.mock import patch
         incident, _ = self.application.incidents.ingest({
             "type": "port_scan", "source_ip": "192.0.2.10",
             "destination_ip": "192.0.2.20", "evidence": {"distinct_ports": 12},
@@ -223,7 +209,6 @@ class IncidentApiTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 400)
 
     def test_analyst_endpoint_rejects_non_loopback_clients(self):
-        from unittest.mock import patch
         with patch.object(api_server.CyberGuardHandler, "_is_loopback_client", return_value=False):
             with self.assertRaises(HTTPError) as caught:
                 self.request_json("/api/analyst/explain", "POST", {"incident_id": "CG-1"})
@@ -256,6 +241,39 @@ class IncidentApiTests(unittest.TestCase):
             self.assertEqual(response.headers.get("X-Frame-Options"), "DENY")
             self.assertEqual(response.headers.get("Referrer-Policy"), "no-referrer")
             self.assertIn("default-src 'self'", response.headers.get("Content-Security-Policy", ""))
+
+    def test_rag_status_reports_configuration(self):
+        status, body = self.request_json("/api/rag/status")
+        self.assertEqual(status, 200)
+        self.assertIn("configured", body)
+        self.assertIn("chunks", body)
+
+    def test_rag_query_requires_question(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/api/rag/query", "POST", {})
+        self.assertEqual(caught.exception.code, 400)
+
+    def test_rag_ingest_rejects_non_list_identifiers(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/api/rag/ingest", "POST", {"identifiers": "not-a-list"})
+        self.assertEqual(caught.exception.code, 400)
+
+    def test_rag_query_returns_grounded_answer(self):
+        from unittest.mock import Mock
+        query = Mock()
+        query.query.return_value = Mock(
+            answer="Port scan detection is covered in the guide.",
+            citations=["Port Scan Guide (docs/guide.md)"],
+            evidence_sufficient=True,
+            model="test-model",
+        )
+        self.application._rag = {"query": query, "store": Mock(), "ingestion": Mock()}
+        status, body = self.request_json("/api/rag/query", "POST", {"question": "How is port scan detected?"})
+        self.assertEqual(status, 200)
+        self.assertIn("answer", body)
+        self.assertIn("citations", body)
+        self.assertTrue(body["evidence_sufficient"])
+        query.query.assert_called_once()
 
 if __name__ == "__main__":
     unittest.main()

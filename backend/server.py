@@ -119,6 +119,8 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
         parsed = urlsplit(self.path)
         if parsed.path.startswith("/api/") and not self._is_loopback_client():
             return self._json(403, {"error": "CyberGuard API is restricted to local clients"})
+        if parsed.path == "/api/rag/status":
+            return self._json(200, self.application.rag_status())
         if parsed.path == "/api/health":
             return self._json(200, {"status": "ok", "service": "cyberguard-local-api"})
         if parsed.path == "/api/live/status":
@@ -159,6 +161,31 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path.startswith("/api/") and not self._is_loopback_client():
             return self._json(403, {"error": "CyberGuard API is restricted to local clients"})
+        if path == "/api/rag/query":
+            try:
+                payload = self._body()
+                question = payload.get("question")
+                if not isinstance(question, str) or not question.strip():
+                    raise ValueError("question is required")
+                limit = payload.get("limit", 5)
+                if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10:
+                    raise ValueError("limit must be an integer from 1 to 10")
+                return self._json(200, self.application.rag_query(question.strip(), limit))
+            except ValueError as error:
+                return self._json(400, {"error": str(error)})
+            except RuntimeError as error:
+                return self._json(503, {"error": str(error)})
+        if path == "/api/rag/ingest":
+            try:
+                payload = self._body()
+                identifiers = payload.get("identifiers")
+                if identifiers is not None and not isinstance(identifiers, list):
+                    raise ValueError("identifiers must be a list")
+                return self._json(200, self.application.rag_ingest(identifiers))
+            except ValueError as error:
+                return self._json(400, {"error": str(error)})
+            except RuntimeError as error:
+                return self._json(503, {"error": str(error)})
         if path == "/api/analyst/explain":
             try:
                 incident_id = self._body().get("incident_id")

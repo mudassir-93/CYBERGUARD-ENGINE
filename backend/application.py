@@ -14,6 +14,7 @@ from incidents import IncidentStore, default_store
 from live_monitor import LiveTrafficMonitor, list_capture_interfaces
 from simulation_bridge import SimulationBridge
 from threat_intel import ThreatIntelStore
+from rag.factory import build_rag_services
 
 
 class CyberGuardApplication:
@@ -37,6 +38,7 @@ class CyberGuardApplication:
         self._simulation_runner = simulation_runner
         self._interface_provider = interface_provider or list_capture_interfaces
         self._anomaly_service = AnomalyModelService(anomaly_model_path)
+        self._rag = None
 
     def list_interfaces(self) -> list[dict[str, str]]:
         return self._interface_provider()
@@ -66,6 +68,30 @@ class CyberGuardApplication:
         incident["analyst_notes"] = self.threat_intelligence.list_notes(incident_id)
         return self.analyst.explain(incident)
 
+    def rag_query(self, question: str, limit: int = 5) -> dict[str, Any]:
+        """Answer a question using the local RAG knowledge engine."""
+        if self._rag is None:
+            raise RuntimeError("RAG knowledge engine is not configured")
+        answer = self._rag["query"].query(question, limit=limit)
+        return {
+            "answer": answer.answer,
+            "citations": answer.citations,
+            "evidence_sufficient": answer.evidence_sufficient,
+            "model": answer.model,
+        }
+
+    def rag_ingest(self, identifiers: list[str] | None = None) -> dict[str, Any]:
+        """Index knowledge base documents into the RAG store."""
+        if self._rag is None:
+            raise RuntimeError("RAG knowledge engine is not configured")
+        return self._rag["ingestion"].ingest(identifiers)
+
+    def rag_status(self) -> dict[str, Any]:
+        """Return RAG store status."""
+        if self._rag is None:
+            return {"configured": False, "chunks": 0}
+        return {"configured": True, "chunks": self._rag["store"].count()}
+
     def score_anomaly(self, features: Any) -> dict[str, Any]:
         """Score a telemetry sample through the local anomaly-model service."""
         return self._anomaly_service.score(features)
@@ -82,4 +108,6 @@ def create_application(data_directory: str | Path | None = None) -> CyberGuardAp
     else:
         store = IncidentStore(Path(data_directory) / "incidents.sqlite3")
     intel = ThreatIntelStore(store.database_path, incident_store=store)
-    return CyberGuardApplication(incident_store=store, threat_intel=intel)
+    application = CyberGuardApplication(incident_store=store, threat_intel=intel)
+    application._rag = build_rag_services(data_directory=store.database_path.parent)
+    return application
