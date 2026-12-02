@@ -242,6 +242,17 @@ class IncidentApiTests(unittest.TestCase):
             self.assertEqual(response.headers.get("Referrer-Policy"), "no-referrer")
             self.assertIn("default-src 'self'", response.headers.get("Content-Security-Policy", ""))
 
+    def test_built_javascript_assets_use_executable_mime_type(self):
+        with tempfile.TemporaryDirectory() as directory:
+            dist = Path(directory)
+            assets = dist / "assets"
+            assets.mkdir()
+            (assets / "index-test.js").write_text("console.log('test')", encoding="utf-8")
+            with patch.object(api_server, "DASHBOARD_DIST", dist):
+                with urlopen(self.base + "/assets/index-test.js", timeout=3) as response:
+                    self.assertEqual(response.status, 200)
+                    self.assertEqual(response.headers.get("Content-Type"), "text/javascript")
+
     def test_rag_status_reports_configuration(self):
         status, body = self.request_json("/api/rag/status")
         self.assertEqual(status, 200)

@@ -18,6 +18,11 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
+    def guess_type(self, path):
+        if Path(path).suffix.lower() in {".js", ".mjs"}:
+            return "text/javascript"
+        return super().guess_type(path)
+
     def setup(self):
         # BaseRequestHandler assigns self.server before setup(), and setup()
         # runs before handle(); bind dependencies here so the first request
