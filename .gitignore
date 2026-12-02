@@ -31,6 +31,9 @@ data/*.sqlite3-*
 /dist/
 /build-package/
 
+# Local capture driver installer (Npcap) - requires admin + reboot to install
+npcap-*.exe
+
 # Node.js dashboard dependencies and build output
 node_modules/
 dashboard/node_modules/
