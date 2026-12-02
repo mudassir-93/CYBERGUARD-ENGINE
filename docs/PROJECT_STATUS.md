@@ -15,7 +15,7 @@ implementation roadmap. It is updated as work progresses.
 | Phase 1a | Make optional-dependency tests skip cleanly | Done | 9 optional-dependency errors now skip cleanly |
 | Phase 2 | OOP and architecture | Done | ThreatIntelStore DI; AnomalyModelService extracted |
 | Phase 3 | Modern dashboard (shadcn/ui) | Done | React SOC dashboard built and served; 12 screens |
-| Phase 4 | Local RAG knowledge engine | Not started | |
+| Phase 4 | Local RAG knowledge engine | In progress | RAG engine built; AI Analyst integrated |
 | Phase 5 | Discrete structures and graph analysis | Not started | |
 | Phase 6 | Machine learning | Not started | |
 | Phase 7 | Security and reliability | Not started | |
