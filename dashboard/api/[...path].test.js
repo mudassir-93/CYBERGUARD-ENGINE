@@ -1,6 +1,18 @@
 import assert from "node:assert/strict"
 import { afterEach, test } from "node:test"
 import route, { handleRequest } from "./[...path].js"
+import analystEndpoint from "./analyst/[endpoint].js"
+import anomalyEndpoint from "./anomaly/[endpoint].js"
+import graphEndpoint from "./graph/[endpoint].js"
+import graphIncidentEndpoint from "./graph/incidents/[id].js"
+import incidentEndpoint from "./incidents/[id].js"
+import incidentActionEndpoint from "./incidents/[id]/[action].js"
+import knowledgeEndpoint from "./knowledge/[endpoint].js"
+import liveEndpoint from "./live/[endpoint].js"
+import ragEndpoint from "./rag/[endpoint].js"
+import settingsEndpoint from "./settings/[endpoint].js"
+import simulatorEndpoint from "./simulator/[endpoint].js"
+import threatIntelEndpoint from "./threat-intel/[endpoint].js"
 import loginEndpoint from "./auth/login.js"
 import logoutEndpoint from "./auth/logout.js"
 import sessionEndpoint from "./auth/session.js"
@@ -93,6 +105,31 @@ test("nested Vercel auth routes return JSON through the shared handler", async (
     assert.equal(response.status, 503)
     assert.match(response.headers.get("content-type"), /application\/json/)
     assert.match((await response.json()).error, /CYBERGUARD_WEB_PASSWORD/)
+  }
+})
+
+test("nested API route files forward requests to the shared handler", async () => {
+  configureAuth()
+  const endpoints = [
+    [analystEndpoint, "https://dashboard.test/api/analyst/explain"],
+    [anomalyEndpoint, "https://dashboard.test/api/anomaly/score"],
+    [graphEndpoint, "https://dashboard.test/api/graph/analyze"],
+    [graphIncidentEndpoint, "https://dashboard.test/api/graph/incidents/incident-1"],
+    [incidentEndpoint, "https://dashboard.test/api/incidents/incident-1"],
+    [incidentActionEndpoint, "https://dashboard.test/api/incidents/incident-1/status"],
+    [knowledgeEndpoint, "https://dashboard.test/api/knowledge/evidence"],
+    [liveEndpoint, "https://dashboard.test/api/live/status"],
+    [ragEndpoint, "https://dashboard.test/api/rag/status"],
+    [settingsEndpoint, "https://dashboard.test/api/settings/check"],
+    [simulatorEndpoint, "https://dashboard.test/api/simulator/topology"],
+    [threatIntelEndpoint, "https://dashboard.test/api/threat-intel/sync"],
+  ]
+
+  for (const [endpoint, url] of endpoints) {
+    const response = await endpoint.fetch(new Request(url))
+    assert.equal(response.status, 401, url)
+    assert.match(response.headers.get("content-type"), /application\/json/, url)
+    assert.match((await response.json()).error, /Sign in/, url)
   }
 })
 
