@@ -109,6 +109,10 @@ class CyberGuardApplication:
         """Score a telemetry sample through the local anomaly-model service."""
         return self._anomaly_service.score(features)
 
+    def anomaly_status(self) -> dict[str, Any]:
+        """Report anomaly-model configuration and feature schema for the dashboard."""
+        return self._anomaly_service.status()
+
     def close(self) -> None:
         """Stop long-running local resources owned by this application."""
         self.live_monitor.stop()

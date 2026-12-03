@@ -60,6 +60,19 @@ class ApplicationCompositionTests(unittest.TestCase):
             self.assertEqual(application.incidents.database_path.parent, Path(directory))
             application.close()
 
+    def test_anomaly_status_reports_feature_schema_without_model(self):
+        from unittest.mock import patch
+        import os
+        with tempfile.TemporaryDirectory() as directory:
+            application = create_application(directory)
+            with patch.dict(os.environ, {}, clear=True):
+                status = application.anomaly_status()
+            self.assertFalse(status["configured"])
+            self.assertEqual(status["algorithm"], "IsolationForest")
+            self.assertEqual(status["feature_schema_version"], 1)
+            self.assertIn("packet_rate", status["features"])
+            application.close()
+
 
 if __name__ == "__main__":
     unittest.main()

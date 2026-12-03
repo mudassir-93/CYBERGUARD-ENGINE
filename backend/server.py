@@ -139,6 +139,8 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
                 return self._json(404, {"error": "Incident not found"})
         if parsed.path == "/api/health":
             return self._json(200, {"status": "ok", "service": "cyberguard-local-api"})
+        if parsed.path == "/api/anomaly/status":
+            return self._json(200, self.application.anomaly_status())
         if parsed.path == "/api/live/status":
             return self._json(200, self.application.live_monitor.status())
         if parsed.path == "/api/live/interfaces":

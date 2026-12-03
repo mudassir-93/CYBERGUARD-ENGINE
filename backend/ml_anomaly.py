@@ -2,6 +2,7 @@
 import argparse,csv,json,math
 from pathlib import Path
 FEATURES=("packet_rate","distinct_ports","failed_attempts","bytes_per_second","destination_fanout")
+FEATURE_SCHEMA_VERSION=1
 def _number(value,name):
  if isinstance(value,bool): raise ValueError(f"{name} must be numeric")
  try: result=float(value)

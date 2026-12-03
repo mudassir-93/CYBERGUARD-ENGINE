@@ -30,6 +30,32 @@ class AnomalyModelService:
             )
         return model_path
 
+    def status(self) -> dict[str, Any]:
+            """Report anomaly-model configuration without forcing a model load.
+
+            Returns the feature schema, whether a model path is configured, and the
+            optional-dependency availability. This is a read-only diagnostic used by
+            the dashboard's Machine Learning screen; it never loads or scores a model.
+            """
+            from ml_anomaly import FEATURES, FEATURE_SCHEMA_VERSION
+            model_path = self._explicit_model_path or os.environ.get("CYBERGUARD_ANOMALY_MODEL")
+            configured = bool(model_path)
+            try:
+                import sklearn  # noqa: F401
+                dependencies_available = True
+            except ImportError:
+                dependencies_available = False
+            return {
+                "configured": configured,
+                "model_path": model_path if configured else None,
+                "algorithm": "IsolationForest",
+                "feature_schema_version": FEATURE_SCHEMA_VERSION,
+                "features": list(FEATURES),
+                "dependencies_available": dependencies_available,
+                "loaded": self._model_loaded,
+                "training_samples": getattr(self._analyzer, "training_samples", None) if self._analyzer is not None else None,
+            }
+
     def _load_analyzer(self, model_path: str) -> Any:
         try:
             from ml_isolation_forest import IsolationForestAnalyzer

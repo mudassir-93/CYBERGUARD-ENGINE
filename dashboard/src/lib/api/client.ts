@@ -125,6 +125,17 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ features }),
     }),
+    anomalyStatus: () =>
+      request<{
+        configured: boolean
+        model_path: string | null
+        algorithm: string
+        feature_schema_version: number
+        features: string[]
+        dependencies_available: boolean
+        loaded: boolean
+        training_samples: number | null
+      }>("/api/anomaly/status"),
   graphAnalyze: () => request<Record<string, unknown>>("/api/graph/analyze"),
   graphIncident: (id: string) => request<Record<string, unknown>>(`/api/graph/incidents/${encodeURIComponent(id)}`),
   ragStatus: () => request<{ configured: boolean; chunks: number }>("/api/rag/status"),

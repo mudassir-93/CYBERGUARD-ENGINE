@@ -185,6 +185,17 @@ class IncidentApiTests(unittest.TestCase):
                 self.request_json("/api/anomaly/score", "POST", {"features": {}})
         self.assertEqual(caught.exception.code, 503)
 
+        def test_anomaly_status_reports_configuration_and_feature_schema(self):
+            import os
+            with patch.dict(os.environ, {}, clear=True):
+                status, body = self.request_json("/api/anomaly/status")
+            self.assertEqual(status, 200)
+            self.assertFalse(body["configured"])
+            self.assertEqual(body["algorithm"], "IsolationForest")
+            self.assertEqual(body["feature_schema_version"], 1)
+            self.assertIn("packet_rate", body["features"])
+            self.assertIn("dependencies_available", body)
+
     def test_analyst_explanation_endpoint_returns_local_model_result(self):
         incident, _ = self.application.incidents.ingest({
             "type": "port_scan", "source_ip": "192.0.2.10",
