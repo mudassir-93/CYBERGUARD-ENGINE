@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 
+# Keep local deployment credentials out of Git.
+.env*
+!.env.example
+!.env.production.example
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
