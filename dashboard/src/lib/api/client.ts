@@ -136,6 +136,33 @@ export const api = {
         loaded: boolean
         training_samples: number | null
       }>("/api/anomaly/status"),
+      anomalyEvaluate: () =>
+      request<{
+        model: string
+        split: {
+          method: string
+          seed: number
+          train_groups: number
+          test_groups: number
+          group_overlap: number
+          train_rows: number
+          test_rows: number
+        }
+        metrics: {
+          accuracy: number
+          precision_malicious: number
+          recall_malicious: number
+          f1_malicious: number
+          specificity_benign: number
+          false_positive_rate: number
+          false_negative_rate: number
+          balanced_accuracy: number
+        }
+        inference_latency_ms: {
+          mean_per_observation: number
+          p95_per_observation: number
+        }
+      }>("/api/anomaly/evaluate"),
   graphAnalyze: () => request<Record<string, unknown>>("/api/graph/analyze"),
   graphIncident: (id: string) => request<Record<string, unknown>>(`/api/graph/incidents/${encodeURIComponent(id)}`),
   ragStatus: () => request<{ configured: boolean; chunks: number }>("/api/rag/status"),

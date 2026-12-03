@@ -113,6 +113,20 @@ class CyberGuardApplication:
         """Report anomaly-model configuration and feature schema for the dashboard."""
         return self._anomaly_service.status()
 
+    def anomaly_evaluate(self, dataset_path: str | Path | None = None) -> dict[str, Any]:
+        """Run the leakage-aware Isolation Forest evaluation on a labeled flow CSV.
+
+        Defaults to the repository's synthetic demo dataset so the dashboard can
+        show evaluation metrics without requiring a user-supplied dataset. The
+        report is read-only and never claims production readiness.
+        """
+        from ml_evaluate import evaluate_rows, load_labeled_rows
+
+        if dataset_path is None:
+            dataset_path = Path(__file__).resolve().parent.parent / "examples" / "synthetic-flow-demo.csv"
+        rows = load_labeled_rows(dataset_path, "label", "capture_id", "benign")
+        return evaluate_rows(rows, seed=42)
+
     def close(self) -> None:
         """Stop long-running local resources owned by this application."""
         self.live_monitor.stop()

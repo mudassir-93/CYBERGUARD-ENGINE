@@ -141,6 +141,13 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
             return self._json(200, {"status": "ok", "service": "cyberguard-local-api"})
         if parsed.path == "/api/anomaly/status":
             return self._json(200, self.application.anomaly_status())
+        if parsed.path == "/api/anomaly/evaluate":
+            try:
+                return self._json(200, self.application.anomaly_evaluate())
+            except ImportError as error:
+                return self._json(503, {"error": str(error)})
+            except (ValueError, RuntimeError) as error:
+                return self._json(400, {"error": str(error)})
         if parsed.path == "/api/live/status":
             return self._json(200, self.application.live_monitor.status())
         if parsed.path == "/api/live/interfaces":

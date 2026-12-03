@@ -22,6 +22,7 @@ venv/
 /reports/
 /artifacts/
 /models/
+*.joblib
 
 # Local SQLite incident data and journal files
 data/*.sqlite3

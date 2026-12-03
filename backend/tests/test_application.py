@@ -73,6 +73,20 @@ class ApplicationCompositionTests(unittest.TestCase):
             self.assertIn("packet_rate", status["features"])
             application.close()
 
+    def test_anomaly_evaluate_runs_on_synthetic_demo_dataset(self):
+        try:
+            import sklearn  # noqa: F401
+        except ImportError:
+            self.skipTest("optional scikit-learn dependencies are not installed")
+        with tempfile.TemporaryDirectory() as directory:
+            application = create_application(directory)
+            report = application.anomaly_evaluate()
+            self.assertEqual(report["model"], "IsolationForest")
+            self.assertEqual(report["split"]["group_overlap"], 0)
+            self.assertIn("false_positive_rate", report["metrics"])
+            self.assertIn("precision_malicious", report["metrics"])
+            application.close()
+
 
 if __name__ == "__main__":
     unittest.main()
