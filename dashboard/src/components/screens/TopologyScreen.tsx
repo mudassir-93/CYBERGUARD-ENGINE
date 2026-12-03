@@ -88,7 +88,7 @@ export function TopologyScreen() {
           <CardContent>
             {Object.keys(adjacency).length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                No host communication observed yet. Generate demo incidents or run the C++ simulation to build the graph.
+                No host communication observed yet. Start live capture or run the C++ simulation to record traffic.
               </p>
             ) : (
               <div className="space-y-2">

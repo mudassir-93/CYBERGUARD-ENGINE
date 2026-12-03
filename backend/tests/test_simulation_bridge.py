@@ -63,6 +63,43 @@ class SimulationBridgeTests(unittest.TestCase):
         self.assertEqual(set(report["by_type"]), set(kinds))
         runner.assert_called_once()
 
+    def test_health_check_uses_explicit_side_effect_free_mode(self):
+        import json
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        root = Path(self.temp.name)
+        binary = root / "CyberGuard"
+        binary.write_text("test executable", encoding="utf-8")
+        runner = Mock(return_value=SimpleNamespace(
+            returncode=0,
+            stdout=json.dumps({"status": "ok", "service": "cyberguard-simulator"}),
+            stderr="",
+        ))
+        bridge = SimulationBridge(repository_root=root, process_runner=runner)
+
+        self.assertTrue(bridge.health_check(str(binary))["healthy"])
+        self.assertTrue(Path(runner.call_args.args[0][0]).samefile(binary))
+        self.assertEqual(runner.call_args.args[0][1:], ["--health"])
+        self.assertEqual(runner.call_args.kwargs["timeout"], 10)
+
+    def test_health_check_rejects_unexpected_or_invalid_response(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        root = Path(self.temp.name)
+        binary = root / "CyberGuard"
+        binary.write_text("test executable", encoding="utf-8")
+        for output in ("not json", '{"status":"ok","service":"other"}'):
+            bridge = SimulationBridge(
+                repository_root=root,
+                process_runner=Mock(return_value=SimpleNamespace(
+                    returncode=0, stdout=output, stderr=""
+                )),
+            )
+            with self.subTest(output=output):
+                self.assertFalse(bridge.health_check(str(binary))["healthy"])
+
 
 if __name__ == "__main__":
     unittest.main()

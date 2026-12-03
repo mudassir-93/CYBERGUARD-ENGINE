@@ -31,7 +31,9 @@ void emitAll(const std::vector<cyberguard::PortScanAlert>& scans,const std::vect
 }
 int main(int argc,char**argv){
  const bool jsonl=argc==2&&std::string(argv[1])=="--jsonl";
- if(argc>1&&!jsonl){std::cerr<<"Usage: CyberGuard [--jsonl]\n";return 2;}
+ const bool health=argc==2&&std::string(argv[1])=="--health";
+ if(argc>1&&!jsonl&&!health){std::cerr<<"Usage: CyberGuard [--jsonl|--health]\n";return 2;}
+ if(health){std::cout<<"{\"status\":\"ok\",\"service\":\"cyberguard-simulator\"}\n";return 0;}
  if(!jsonl)std::cout<<"====================================\n        CYBERGUARD ENGINE\n====================================\n\nLOCAL NETWORK SECURITY SIMULATION\n\n";
  cyberguard::Network network;
  network.addDevice(std::make_unique<cyberguard::Router>("Router","10.0.0.1"));

@@ -206,8 +206,8 @@ def threshold_sweep(rows: list[dict], *, thresholds: list[float] | None = None,
     """Evaluate the model at several decision-function thresholds.
 
     Returns per-threshold false-positive and false-negative rates so an analyst
-    can tune sensitivity. A lower threshold flags more observations as anomalous
-    (higher recall, higher false-positive rate); a higher threshold is stricter.
+    can tune sensitivity. A higher threshold flags more observations as anomalous
+    (higher recall, higher false-positive rate); a lower threshold is stricter.
     """
     if thresholds is None:
         thresholds = [-0.2, -0.1, 0.0, 0.1, 0.2]

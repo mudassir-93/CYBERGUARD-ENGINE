@@ -138,7 +138,44 @@ class IncidentStore:
                     metadata_json TEXT NOT NULL DEFAULT '{}'
                 );
                 CREATE INDEX IF NOT EXISTS idx_incident_events_incident ON incident_events(incident_id, id);
+                CREATE TABLE IF NOT EXISTS anomaly_score_history (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    scored_at TEXT NOT NULL,
+                    anomalous INTEGER NOT NULL CHECK(anomalous IN (0, 1)),
+                    result_json TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS idx_anomaly_score_history_scored_at
+                    ON anomaly_score_history(scored_at DESC, id DESC);
             """)
+
+    def record_anomaly_score(self, result: dict[str, Any]) -> dict[str, Any]:
+        if not isinstance(result, dict) or type(result.get("anomalous")) is not bool:
+            raise ValueError("Anomaly score result must include a boolean anomalous value")
+        scored_at = utc_now()
+        with self._session() as db:
+            cursor = db.execute(
+                "INSERT INTO anomaly_score_history(scored_at, anomalous, result_json) VALUES(?,?,?)",
+                (scored_at, int(result["anomalous"]), json.dumps(result, ensure_ascii=False)),
+            )
+            return {"id": cursor.lastrowid, "scored_at": scored_at, "result": result}
+
+    def list_anomaly_scores(self, limit: int = 20) -> dict[str, Any]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+            raise ValueError("limit must be an integer from 1 to 100")
+        with self._session() as db:
+            rows = db.execute(
+                "SELECT id, scored_at, result_json FROM anomaly_score_history "
+                "ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+            total = db.execute("SELECT COUNT(*) FROM anomaly_score_history").fetchone()[0]
+        return {
+            "entries": [
+                {"id": row["id"], "scored_at": row["scored_at"], "result": json.loads(row["result_json"])}
+                for row in rows
+            ],
+            "total": total,
+        }
 
     @staticmethod
     def _fingerprint(item: dict[str, Any]) -> str:
@@ -270,6 +307,27 @@ class IncidentStore:
                 result["open"] += count
                 if row["severity"] == "critical": result["critical"] += count
                 if row["severity"] == "high": result["high"] += count
+        return result
+
+    def detection_type_summary(self) -> dict[str, dict[str, int]]:
+        """Aggregate persisted incidents and their correlated detection occurrences."""
+        result = {
+            detection_type: {"incidents": 0, "detections": 0}
+            for detection_type in INCIDENT_TYPES
+        }
+        with self._session() as db:
+            rows = db.execute(
+                """
+                SELECT type, COUNT(*) AS incidents, SUM(occurrence_count) AS detections
+                FROM incidents
+                GROUP BY type
+                """
+            ).fetchall()
+        for row in rows:
+            result[row["type"]] = {
+                "incidents": row["incidents"],
+                "detections": row["detections"],
+            }
         return result
 
 

@@ -110,6 +110,40 @@ class SimulationBridge:
         report["executable"] = str(binary)
         return report
 
+    def health_check(self, executable: str | None = None) -> dict[str, Any]:
+        """Verify the configured simulator's explicit, side-effect-free health mode."""
+        binary = self.find_executable(executable)
+        try:
+            result = self._process_runner(
+                [str(binary), "--health"],
+                cwd=self.repository_root,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=10,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return {"healthy": False, "message": f"Simulator health check failed: {error}"}
+        if result.returncode:
+            message = result.stderr.strip() or f"Simulator exited with code {result.returncode}"
+            return {"healthy": False, "message": message[:500]}
+        try:
+            response = json.loads(result.stdout)
+        except json.JSONDecodeError:
+            return {"healthy": False, "message": "Simulator returned invalid health JSON"}
+        healthy = (
+            isinstance(response, dict)
+            and response.get("status") == "ok"
+            and response.get("service") == "cyberguard-simulator"
+        )
+        return {
+            "healthy": healthy,
+            "message": "Simulator is ready" if healthy else "Simulator health response was unexpected",
+            "executable": str(binary),
+        }
+
 
 # Compatibility functions keep the CLI and existing callers stable while
 # delegating all stateful behavior to the SimulationBridge object.

@@ -23,6 +23,8 @@ def default_knowledge_root() -> Path:
 def build_rag_services(
     data_directory: str | Path | None = None,
     knowledge_root: str | Path | None = None,
+    ollama_url: str | None = None,
+    llm_model: str | None = None,
 ) -> dict[str, object]:
     """Build a fully wired RAG service bundle.
 
@@ -33,8 +35,8 @@ def build_rag_services(
         os.environ.get("CYBERGUARD_DATA_DIR", Path(__file__).resolve().parents[2] / "data")
     )
     store = VectorStore(base / "rag.sqlite3")
-    embeddings = OllamaEmbeddingProvider()
-    llm = OllamaLLMProvider()
+    embeddings = OllamaEmbeddingProvider(base_url=ollama_url)
+    llm = OllamaLLMProvider(base_url=ollama_url, model=llm_model)
     vector = StoreVectorRetriever(store)
     keyword = StoreKeywordRetriever(store)
     hybrid = HybridRetriever(vector, keyword)

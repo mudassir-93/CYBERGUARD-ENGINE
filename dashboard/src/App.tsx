@@ -1,4 +1,4 @@
-﻿import { useState } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import {
   LayoutDashboard,
   Network,
@@ -11,7 +11,10 @@ import {
   FileText,
   HeartPulse,
   Settings,
+  LogOut,
+  ShieldCheck,
 } from "lucide-react"
+import { api } from "@/lib/api/client"
 import { cn } from "@/lib/utils"
 import { OverviewScreen } from "@/components/screens/OverviewScreen"
 import { TopologyScreen } from "@/components/screens/TopologyScreen"
@@ -43,6 +46,11 @@ const NAV_ITEMS = [
 
 type ScreenId = (typeof NAV_ITEMS)[number]["id"]
 
+function requiresHostedAuthentication() {
+  const loopbackHosts = ["localhost", "127.0.0.1", "::1", "[::1]"]
+  return import.meta.env.PROD && !loopbackHosts.includes(window.location.hostname)
+}
+
 const SCREENS: Record<ScreenId, () => React.JSX.Element> = {
   overview: OverviewScreen,
   topology: TopologyScreen,
@@ -60,7 +68,63 @@ const SCREENS: Record<ScreenId, () => React.JSX.Element> = {
 
 export default function App() {
   const [active, setActive] = useState<ScreenId>("overview")
+  const requiresAuth = requiresHostedAuthentication()
+  const [authState, setAuthState] = useState<"checking" | "authenticated" | "unauthenticated" | "unavailable">(
+    requiresAuth ? "checking" : "authenticated"
+  )
+  const [authError, setAuthError] = useState("")
+  const [signingOut, setSigningOut] = useState(false)
   const ActiveScreen = SCREENS[active]
+
+  useEffect(() => {
+    if (!requiresAuth) return
+    let activeRequest = true
+    api.authSession()
+      .then(({ authenticated }) => {
+        if (activeRequest) setAuthState(authenticated ? "authenticated" : "unauthenticated")
+      })
+      .catch((error: unknown) => {
+        if (!activeRequest) return
+        setAuthError(error instanceof Error ? error.message : "Unable to verify the sign-in session")
+        setAuthState("unavailable")
+      })
+    return () => {
+      activeRequest = false
+    }
+  }, [requiresAuth])
+
+  async function signOut() {
+    setSigningOut(true)
+    setAuthError("")
+    try {
+      await api.authLogout()
+      setAuthState("unauthenticated")
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : "Unable to sign out")
+    } finally {
+      setSigningOut(false)
+    }
+  }
+
+  if (authState === "checking") {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+        Checking secure session…
+      </div>
+    )
+  }
+  if (authState !== "authenticated") {
+    return (
+      <LoginScreen
+        initialError={authError}
+        unavailable={authState === "unavailable"}
+        onAuthenticated={() => {
+          setAuthError("")
+          setAuthState("authenticated")
+        }}
+      />
+    )
+  }
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
@@ -95,6 +159,17 @@ export default function App() {
           })}
         </nav>
         <div className="border-t p-4 text-xs text-muted-foreground">
+          {requiresAuth && (
+            <button
+              type="button"
+              onClick={signOut}
+              disabled={signingOut}
+              className="mb-3 flex w-full items-center gap-2 rounded-md px-2 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+            >
+              <LogOut className="h-4 w-4" />
+              {signingOut ? "Signing out…" : "Sign out"}
+            </button>
+          )}
           <div className="flex items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             Local security workspace
@@ -106,5 +181,88 @@ export default function App() {
         <ActiveScreen />
       </main>
     </div>
+  )
+}
+
+function LoginScreen({
+  initialError,
+  unavailable,
+  onAuthenticated,
+}: {
+  initialError: string
+  unavailable: boolean
+  onAuthenticated: () => void
+}) {
+  const [error, setError] = useState(initialError)
+  const [submitting, setSubmitting] = useState(false)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const password = new FormData(form).get("password")
+    if (typeof password !== "string" || !password) {
+      setError("Enter the access password.")
+      return
+    }
+    setSubmitting(true)
+    setError("")
+    try {
+      const result = await api.authLogin(password)
+      if (!result.authenticated) {
+        setError("Sign-in was not confirmed. Please try again.")
+        return
+      }
+      onAuthenticated()
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Unable to sign in")
+    } finally {
+      setSubmitting(false)
+      form.reset()
+    }
+  }
+
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-background px-5 text-foreground">
+      <section className="w-full max-w-sm rounded-xl border bg-card p-7 shadow-sm">
+        <div className="mb-6 flex h-11 w-11 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <ShieldCheck className="h-5 w-5" />
+        </div>
+        <p className="text-sm font-medium text-muted-foreground">Private security workspace</p>
+        <h1 className="mt-1 text-2xl font-semibold">Sign in to CyberGuard</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Enter the access password configured for this deployment.
+        </p>
+        {unavailable && (
+          <div role="alert" className="mt-5 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+            Deployment authentication is unavailable. Configure the required Vercel environment variables and redeploy.
+          </div>
+        )}
+        {error && (
+          <div role="alert" className="mt-5 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+            {error}
+          </div>
+        )}
+        <form className="mt-5 space-y-4" onSubmit={submit}>
+          <label className="block space-y-2 text-sm font-medium" htmlFor="access-password">
+            Access password
+            <input
+              id="access-password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              className="w-full rounded-md border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </label>
+          <button
+            type="submit"
+            disabled={submitting || unavailable}
+            className="w-full rounded-md bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {submitting ? "Signing in…" : "Continue"}
+          </button>
+        </form>
+      </section>
+    </main>
   )
 }

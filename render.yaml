@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: cyberguard-api
+    runtime: docker
+    plan: starter
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    disk:
+      name: cyberguard-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: CYBERGUARD_API_TOKEN
+        generateValue: true

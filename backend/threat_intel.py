@@ -70,10 +70,18 @@ class ThreatIntelStore:
     if old: updated+=1
     else: inserted+=1
   return {"inserted":inserted,"updated":updated,"total_processed":len(values)}
- def list_indicators(self,kind=None,limit=100):
+ def list_indicators(self,kind=None,limit=100,query=None):
   if kind and kind not in {"ip","domain","md5","sha1","sha256"}: raise ValueError("Invalid indicator type")
+  if query is not None and (not isinstance(query,str) or len(query)>200): raise ValueError("query must be at most 200 characters")
+  query=query.strip() if query else ""
   limit=max(1,min(int(limit),500)); now=datetime.now(timezone.utc).isoformat(timespec="seconds")
-  with self.session() as db: rows=db.execute("SELECT * FROM threat_indicators WHERE (expires_at IS NULL OR expires_at>?)"+(" AND type=?" if kind else "")+" ORDER BY confidence DESC,id DESC LIMIT ?",(now,kind,limit) if kind else (now,limit)).fetchall()
+  clauses=["(expires_at IS NULL OR expires_at>?)"]; params=[now]
+  if kind: clauses.append("type=?"); params.append(kind)
+  if query:
+   clauses.append("(instr(lower(value),lower(?))>0 OR instr(lower(source),lower(?))>0 OR instr(lower(description),lower(?))>0 OR instr(lower(tags_json),lower(?))>0)")
+   params.extend([query]*4)
+  params.append(limit)
+  with self.session() as db: rows=db.execute("SELECT * FROM threat_indicators WHERE "+" AND ".join(clauses)+" ORDER BY confidence DESC,id DESC LIMIT ?",params).fetchall()
   return [self.row(r) for r in rows]
  def match_incident(self,incident):
   candidates={("ip",incident.get("source_ip")),("ip",incident.get("destination_ip"))}

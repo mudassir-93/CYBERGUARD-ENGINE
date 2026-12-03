@@ -6,6 +6,7 @@ import threading
 import unittest
 from pathlib import Path
 from urllib.error import HTTPError
+from urllib.parse import quote
 from unittest.mock import patch
 from urllib.request import Request, urlopen
 
@@ -34,10 +35,20 @@ class IncidentApiTests(unittest.TestCase):
         self.application.close()
         self.temp.cleanup()
 
-    def request_json(self, path, method="GET", payload=None):
+    def request_json(self, path, method="GET", payload=None, headers=None):
         data = None if payload is None else json.dumps(payload).encode("utf-8")
+        request_headers = {"Content-Type": "application/json"} if data is not None else {}
+        request_headers.update(headers or {})
         request = Request(self.base + path, data=data, method=method,
-                          headers={"Content-Type": "application/json"} if data is not None else {})
+                          headers=request_headers)
+        with urlopen(request, timeout=3) as response:
+            return response.status, json.loads(response.read().decode("utf-8"))
+
+    def request_csv(self, path, filename, content):
+        request = Request(self.base + path, data=content, method="POST", headers={
+            "Content-Type": "text/csv",
+            "X-Dataset-Name": quote(filename, safe=""),
+        })
         with urlopen(request, timeout=3) as response:
             return response.status, json.loads(response.read().decode("utf-8"))
 
@@ -45,6 +56,92 @@ class IncidentApiTests(unittest.TestCase):
         status, body = self.request_json("/api/health")
         self.assertEqual(status, 200)
         self.assertEqual(body["status"], "ok")
+
+    def test_deployment_health_endpoint_does_not_expose_application_details(self):
+        status, body = self.request_json("/healthz")
+        self.assertEqual(status, 200)
+        self.assertEqual(body, {"status": "ok"})
+
+    def test_simulator_routes_packets_and_persists_path_and_rule_evaluations(self):
+        status, topology = self.request_json("/api/simulator/topology")
+        self.assertEqual(status, 200)
+        self.assertIn("FW-01", [node["id"] for node in topology["nodes"]])
+
+        status, routed = self.request_json("/api/simulator/route", "POST", {
+            "source": "PC-01",
+            "destination": "Server",
+            "protocol": "TCP",
+            "destination_port": 23,
+        })
+        self.assertEqual(status, 201)
+        event = routed["event"]
+        self.assertEqual(event["status"], "blocked")
+        self.assertEqual(event["path"], ["PC-01", "SW-01", "FW-01", "SW-02", "Server"])
+        self.assertEqual(event["hops"], 4)
+        self.assertEqual(event["rule_evaluations"][0]["matched_rule"], "block-telnet")
+
+        status, history = self.request_json("/api/simulator/events")
+        self.assertEqual(status, 200)
+        self.assertEqual(history["total"], 1)
+        self.assertEqual(history["events"][0]["id"], event["id"])
+
+    def test_simulator_rejects_invalid_host_and_port(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/api/simulator/route", "POST", {
+                "source": "unknown",
+                "destination": "Server",
+                "protocol": "TCP",
+                "destination_port": 80,
+            })
+        self.assertEqual(caught.exception.code, 400)
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/api/simulator/route", "POST", {
+                "source": "PC-01",
+                "destination": "Server",
+                "protocol": "TCP",
+                "destination_port": True,
+            })
+        self.assertEqual(caught.exception.code, 400)
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/api/simulator/route", "POST", {
+                "source": "PC-01",
+                "destination": "Server",
+                "protocol": ["TCP"],
+                "destination_port": 80,
+            })
+        self.assertEqual(caught.exception.code, 400)
+
+    def test_settings_api_reads_updates_and_masks_secret_values(self):
+        status, initial = self.request_json("/api/settings")
+        self.assertEqual(status, 200)
+        self.assertNotIn("CYBERGUARD_THREATFOX_API_KEY", initial["settings"])
+        self.assertIn("CYBERGUARD_PORT", initial["settings"])
+
+        status, updated = self.request_json("/api/settings", "PUT", {
+            "settings": {
+                "CYBERGUARD_OLLAMA_MODEL": "qwen3:8b",
+                "CYBERGUARD_THREATFOX_API_KEY": "test-key-not-returned",
+            }
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(updated["settings"]["CYBERGUARD_OLLAMA_MODEL"], "qwen3:8b")
+        self.assertTrue(updated["secrets"]["CYBERGUARD_THREATFOX_API_KEY"]["configured"])
+        self.assertNotIn("test-key-not-returned", json.dumps(updated))
+
+        status, checked = self.request_json("/api/settings/check", "POST", {"service": "anomaly_model"})
+        self.assertEqual(status, 200)
+        self.assertFalse(checked["healthy"])
+
+    def test_settings_api_validates_clear_flag_and_service_name(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/api/settings", "PUT", {
+                "settings": {"CYBERGUARD_OLLAMA_MODEL": "qwen3:8b"},
+                "clear_threatfox_api_key": "yes",
+            })
+        self.assertEqual(caught.exception.code, 400)
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/api/settings/check", "POST", {"service": "unknown"})
+        self.assertEqual(caught.exception.code, 400)
 
     def test_detection_ingest_list_and_status_update(self):
         detection = {
@@ -66,6 +163,98 @@ class IncidentApiTests(unittest.TestCase):
         )
         self.assertEqual(status, 200)
         self.assertEqual(updated["incident"]["status"], "acknowledged")
+
+    def test_reports_api_aggregates_persisted_incidents_and_detection_occurrences(self):
+        detection = {
+            "type": "brute_force", "source_ip": "10.0.0.21",
+            "destination_ip": "10.0.0.10", "destination_port": 22,
+        }
+        self.request_json("/api/detections", "POST", detection)
+        self.request_json("/api/detections", "POST", detection)
+        self.request_json("/api/detections", "POST", {
+            "type": "dos", "source_ip": "10.0.0.30", "destination_ip": "10.0.0.10",
+        })
+
+        status, report = self.request_json("/api/reports")
+
+        self.assertEqual(status, 200)
+        self.assertEqual(report["incident_summary"]["total"], 2)
+        self.assertEqual(report["incident_summary"]["open"], 2)
+        self.assertEqual(report["detection_types"]["brute_force"], {"incidents": 1, "detections": 2})
+        self.assertEqual(report["detection_types"]["dos"], {"incidents": 1, "detections": 1})
+        self.assertEqual(report["detection_types"]["port_scan"], {"incidents": 0, "detections": 0})
+
+    def test_knowledge_api_crud_search_archive_and_delete(self):
+        status, created = self.request_json("/api/knowledge", "POST", {
+            "category": "detection_rule",
+            "title": "SSH brute-force triage",
+            "content": "Review repeated failed SSH attempts before escalating.",
+            "tags": ["ssh", "triage"],
+        })
+        self.assertEqual(status, 201)
+        entry = created["entry"]
+        self.assertFalse(entry["archived"])
+
+        status, listing = self.request_json("/api/knowledge?q=brute-force&category=detection_rule")
+        self.assertEqual(status, 200)
+        self.assertEqual(listing["total"], 1)
+        self.assertEqual(listing["entries"][0]["id"], entry["id"])
+
+        status, updated = self.request_json(
+            "/api/knowledge/" + entry["id"], "PATCH", {"archived": True}
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(updated["entry"]["archived"])
+        self.assertEqual(self.request_json("/api/knowledge")[1]["total"], 0)
+        self.assertEqual(
+            self.request_json("/api/knowledge?include_archived=true")[1]["total"], 1
+        )
+
+        status, restored = self.request_json(
+            "/api/knowledge/" + entry["id"], "PATCH", {"title": "SSH review"}
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(restored["entry"]["archived"])
+        self.assertEqual(restored["entry"]["title"], "SSH review")
+        request = Request(self.base + "/api/knowledge/" + entry["id"], method="DELETE")
+        with urlopen(request, timeout=3) as response:
+            deleted = json.loads(response.read().decode("utf-8"))
+            self.assertEqual(response.status, 200)
+        self.assertTrue(deleted["deleted"])
+        self.assertEqual(self.request_json("/api/knowledge?include_archived=true")[1]["total"], 0)
+
+    def test_knowledge_evidence_includes_incident_evidence_and_append_only_notes(self):
+        status, created = self.request_json("/api/detections", "POST", {
+            "type": "port_scan",
+            "source_ip": "10.0.0.9",
+            "destination_ip": "10.0.0.10",
+            "evidence": {"ports_touched": [22, 80, 443]},
+        })
+        incident_id = created["incident"]["id"]
+        self.request_json(
+            "/api/incidents/" + incident_id + "/notes",
+            "POST",
+            {"note": "Validated against firewall logs", "author": "analyst"},
+        )
+
+        status, result = self.request_json("/api/knowledge/evidence?q=firewall")
+        self.assertEqual(status, 200)
+        self.assertEqual(result["total"], 1)
+        self.assertEqual(result["records"][0]["incident"]["id"], incident_id)
+        self.assertEqual(
+            result["records"][0]["analyst_notes"][0]["note"],
+            "Validated against firewall logs",
+        )
+
+    def test_knowledge_api_rejects_invalid_entries_and_filters(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/api/knowledge", "POST", {
+                "category": "not-a-category", "title": "Bad", "content": "Bad",
+            })
+        self.assertEqual(caught.exception.code, 400)
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/api/knowledge?include_archived=yes")
+        self.assertEqual(caught.exception.code, 400)
 
     def test_native_simulation_endpoint_returns_ingestion_summary(self):
         report = {"detections_received": 4, "incidents_created": 4, "detections_correlated": 0,
@@ -136,6 +325,12 @@ class IncidentApiTests(unittest.TestCase):
                                {"type": "domain", "value": "ioc.example", "source": "test-feed"}]
             })
             self.assertEqual(imported["inserted"], 2)
+            status, filtered = self.request_json("/api/threat-intel?type=domain&q=ioc.example")
+            self.assertEqual(status, 200)
+            self.assertEqual([item["value"] for item in filtered["indicators"]], ["ioc.example"])
+            status, no_match = self.request_json("/api/threat-intel?q=not-present")
+            self.assertEqual(status, 200)
+            self.assertEqual(no_match["indicators"], [])
             status, note = self.request_json("/api/incidents/" + incident_id + "/notes", "POST",
                                              {"note": "Matched a local test feed", "author": "tester"})
         self.assertEqual(status, 201)
@@ -144,6 +339,11 @@ class IncidentApiTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertEqual(len(detail["incident"]["threat_intel_matches"]), 2)
         self.assertEqual(len(detail["incident"]["analyst_notes"]), 1)
+
+    def test_threat_intel_search_rejects_oversized_queries(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/api/threat-intel?q=" + "a" * 201)
+        self.assertEqual(caught.exception.code, 400)
 
     def test_threat_intel_writes_reject_non_loopback_clients(self):
         with patch.object(api_server.CyberGuardHandler, "_is_loopback_client", return_value=False):
@@ -165,6 +365,19 @@ class IncidentApiTests(unittest.TestCase):
                         self.request_json(path, method, payload)
                     self.assertEqual(caught.exception.code, 403)
 
+    def test_non_loopback_api_requires_and_accepts_configured_bearer_token(self):
+        with patch.dict("os.environ", {"CYBERGUARD_API_TOKEN": "x" * 40}):
+            with patch.object(api_server.CyberGuardHandler, "_is_loopback_client", return_value=False):
+                with self.assertRaises(HTTPError) as caught:
+                    self.request_json("/api/health")
+                self.assertEqual(caught.exception.code, 403)
+                status, body = self.request_json(
+                    "/api/health",
+                    headers={"Authorization": "Bearer " + "x" * 40},
+                )
+        self.assertEqual(status, 200)
+        self.assertEqual(body["status"], "ok")
+
     @unittest.skipUnless(_ML_AVAILABLE, "optional scikit-learn ML dependencies are not installed")
     def test_anomaly_scoring_api_uses_configured_local_model(self):
         import os
@@ -177,6 +390,25 @@ class IncidentApiTests(unittest.TestCase):
                                              {"features": {name: 10.2 for name in FEATURES}})
         self.assertEqual(status, 200)
         self.assertEqual(body["result"]["algorithm"], "IsolationForest")
+        status, history = self.request_json("/api/anomaly/history")
+        self.assertEqual(status, 200)
+        self.assertEqual(history["total"], 1)
+        self.assertEqual(history["entries"][0]["result"], body["result"])
+
+    def test_anomaly_history_validates_limit_and_returns_persisted_results(self):
+        self.application.incidents.record_anomaly_score({
+            "anomalous": False,
+            "score": 3.2,
+            "algorithm": "IsolationForest",
+            "reasons": [],
+        })
+        status, history = self.request_json("/api/anomaly/history?limit=1")
+        self.assertEqual(status, 200)
+        self.assertEqual(history["total"], 1)
+        self.assertFalse(history["entries"][0]["result"]["anomalous"])
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/api/anomaly/history?limit=0")
+        self.assertEqual(caught.exception.code, 400)
 
     def test_anomaly_scoring_api_requires_configured_model(self):
         import os
@@ -195,6 +427,25 @@ class IncidentApiTests(unittest.TestCase):
             self.assertEqual(body["feature_schema_version"], 1)
             self.assertIn("packet_rate", body["features"])
             self.assertIn("dependencies_available", body)
+
+    def test_anomaly_dataset_api_uploads_and_lists_validated_csv(self):
+        from application import DEMO_DATASET_PATH
+        content = DEMO_DATASET_PATH.read_bytes()
+        status, uploaded = self.request_csv("/api/anomaly/datasets", "flows from user.csv", content)
+        self.assertEqual(status, 201)
+        self.assertEqual(uploaded["rows"], 144)
+        status, listing = self.request_json("/api/anomaly/datasets")
+        self.assertEqual(status, 200)
+        self.assertEqual([dataset["id"] for dataset in listing["datasets"]], ["demo", uploaded["id"]])
+
+    def test_anomaly_dataset_api_rejects_invalid_csv_and_non_loopback_upload(self):
+        with self.assertRaises(HTTPError) as caught:
+            self.request_csv("/api/anomaly/datasets", "bad.csv", b"wrong,columns\n1,2\n")
+        self.assertEqual(caught.exception.code, 400)
+        with patch.object(api_server.CyberGuardHandler, "_is_loopback_client", return_value=False):
+            with self.assertRaises(HTTPError) as caught:
+                self.request_csv("/api/anomaly/datasets", "flows.csv", b"some data")
+        self.assertEqual(caught.exception.code, 403)
 
     def test_analyst_explanation_endpoint_returns_local_model_result(self):
         incident, _ = self.application.incidents.ingest({
@@ -232,10 +483,15 @@ class IncidentApiTests(unittest.TestCase):
 
 
     def test_server_refuses_non_loopback_bind_addresses(self):
-        for host in ("0.0.0.0", "192.168.1.10", "8.8.8.8", "localhost"):
-            with self.subTest(host=host):
-                with self.assertRaises(ValueError):
-                    api_server.create_server(host=host, port=0, application=self.application)
+        with patch.dict("os.environ", {"CYBERGUARD_API_TOKEN": ""}):
+            for host in ("0.0.0.0", "192.168.1.10", "8.8.8.8", "localhost"):
+                with self.subTest(host=host):
+                    with self.assertRaises(ValueError):
+                        api_server.create_server(host=host, port=0, application=self.application)
+
+        with patch.dict("os.environ", {"CYBERGUARD_API_TOKEN": "x" * 40}):
+            server = api_server.create_server("0.0.0.0", 0, self.application)
+            server.server_close()
 
     def test_static_server_exposes_only_dashboard_assets(self):
         for path in ("/README.md", "/backend/server.py", "/.git/config", "/docs/architecture.md",
@@ -251,7 +507,10 @@ class IncidentApiTests(unittest.TestCase):
             self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
             self.assertEqual(response.headers.get("X-Frame-Options"), "DENY")
             self.assertEqual(response.headers.get("Referrer-Policy"), "no-referrer")
-            self.assertIn("default-src 'self'", response.headers.get("Content-Security-Policy", ""))
+            policy = response.headers.get("Content-Security-Policy", "")
+            self.assertIn("default-src 'self'", policy)
+            self.assertIn("style-src-elem 'self' https://fonts.googleapis.com 'unsafe-inline'", policy)
+            self.assertIn("style-src-attr 'unsafe-inline'", policy)
 
     def test_built_javascript_assets_use_executable_mime_type(self):
         with tempfile.TemporaryDirectory() as directory:

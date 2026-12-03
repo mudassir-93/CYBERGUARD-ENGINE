@@ -2,7 +2,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from application import CyberGuardApplication, create_application
@@ -60,6 +60,84 @@ class ApplicationCompositionTests(unittest.TestCase):
             self.assertEqual(application.incidents.database_path.parent, Path(directory))
             application.close()
 
+    def test_runtime_settings_persist_and_keep_threatfox_secret_masked(self):
+        import os
+
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            os.environ, {"CYBERGUARD_THREATFOX_API_KEY": "environment-key"}
+        ):
+            application = create_application(directory)
+            self.assertTrue(application.settings()["secrets"]["CYBERGUARD_THREATFOX_API_KEY"]["configured"])
+            application.update_settings({"CYBERGUARD_THREATFOX_API_KEY": "saved-key"})
+            application.update_settings({"CYBERGUARD_OLLAMA_MODEL": "qwen3:8b"})
+            public = application.settings()
+            self.assertNotIn("CYBERGUARD_THREATFOX_API_KEY", public["settings"])
+            self.assertEqual(public["settings"]["CYBERGUARD_OLLAMA_MODEL"], "qwen3:8b")
+            application.close()
+
+            restored = create_application(directory)
+            self.assertEqual(restored._settings["CYBERGUARD_THREATFOX_API_KEY"], "saved-key")
+            restored.update_settings({}, clear_threatfox_api_key=True)
+            self.assertFalse(restored.settings()["secrets"]["CYBERGUARD_THREATFOX_API_KEY"]["configured"])
+            restored.close()
+
+            cleared = create_application(directory)
+            self.assertEqual(cleared._settings["CYBERGUARD_THREATFOX_API_KEY"], "")
+            self.assertEqual(cleared._settings["CYBERGUARD_OLLAMA_MODEL"], "qwen3:8b")
+            cleared.close()
+
+    def test_relative_data_directory_setting_is_persisted_as_absolute_path(self):
+        with tempfile.TemporaryDirectory() as directory:
+            application = create_application(directory)
+            saved = application.update_settings(
+                {"CYBERGUARD_DATA_DIR": "relative-data"}
+            )
+            expected = str(Path("relative-data").resolve())
+            self.assertEqual(
+                application._settings["CYBERGUARD_DATA_DIR"], expected
+            )
+            self.assertEqual(
+                saved["settings"]["CYBERGUARD_DATA_DIR"], expected
+            )
+            application.close()
+
+    def test_runtime_settings_reject_invalid_loopback_and_url_values(self):
+        with tempfile.TemporaryDirectory() as directory:
+            application = create_application(directory)
+            for key, value in (
+                ("CYBERGUARD_HOST", "0.0.0.0"),
+                ("CYBERGUARD_PORT", "65536"),
+                ("CYBERGUARD_OLLAMA_URL", "http://127.0.0.1:not-a-port"),
+                ("CYBERGUARD_OLLAMA_URL", "http://[invalid"),
+                ("CYBERGUARD_OLLAMA_URL", "http://example.com:11434"),
+            ):
+                with self.subTest(key=key, value=value):
+                    with self.assertRaises(ValueError):
+                        application.update_settings({key: value})
+            with self.assertRaisesRegex(ValueError, "must be a boolean"):
+                application.update_settings(
+                    {"CYBERGUARD_OLLAMA_MODEL": "unchanged"},
+                    clear_threatfox_api_key="true",
+                )
+            application.close()
+
+    def test_runtime_service_checks_report_unavailable_dependencies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            application = create_application(directory)
+            with patch.object(application.analyst, "diagnose", return_value=(False, "Ollama not responding")):
+                self.assertEqual(application.check_service("ollama")["message"], "Ollama not responding")
+            self.assertFalse(application.check_service("anomaly_model")["healthy"])
+            with patch.object(
+                application._simulation_bridge,
+                "health_check",
+                return_value={"healthy": True, "message": "Simulator is ready"},
+            ) as check:
+                self.assertTrue(application.check_service("simulator")["healthy"])
+                check.assert_called_once_with(None)
+            with self.assertRaisesRegex(ValueError, "service must be one of"):
+                application.check_service("unsupported")
+            application.close()
+
     def test_anomaly_status_reports_feature_schema_without_model(self):
         from unittest.mock import patch
         import os
@@ -73,6 +151,26 @@ class ApplicationCompositionTests(unittest.TestCase):
             self.assertIn("packet_rate", status["features"])
             application.close()
 
+    def test_anomaly_score_history_persists_successful_results(self):
+        with tempfile.TemporaryDirectory() as directory:
+            application = create_application(directory)
+            result = {
+                "anomalous": True,
+                "score": 81.2,
+                "algorithm": "IsolationForest",
+                "reasons": [{"feature": "packet_rate", "observed": 45}],
+            }
+            with patch.object(application._anomaly_service, "score", return_value=result):
+                self.assertEqual(application.score_anomaly({"packet_rate": 45}), result)
+            application.close()
+
+            restored = create_application(directory)
+            history = restored.anomaly_score_history()
+            self.assertEqual(history["total"], 1)
+            self.assertEqual(history["entries"][0]["result"], result)
+            self.assertTrue(history["entries"][0]["scored_at"].endswith("+00:00"))
+            restored.close()
+
     def test_anomaly_evaluate_runs_on_synthetic_demo_dataset(self):
         try:
             import sklearn  # noqa: F401
@@ -85,6 +183,34 @@ class ApplicationCompositionTests(unittest.TestCase):
             self.assertEqual(report["split"]["group_overlap"], 0)
             self.assertIn("false_positive_rate", report["metrics"])
             self.assertIn("precision_malicious", report["metrics"])
+            self.assertEqual(report["dataset"]["id"], "demo")
+            application.close()
+
+    def test_uploaded_anomaly_dataset_is_validated_and_evaluable(self):
+        from application import DEMO_DATASET_PATH
+        try:
+            import sklearn  # noqa: F401
+        except ImportError:
+            self.skipTest("optional scikit-learn dependencies are not installed")
+        with tempfile.TemporaryDirectory() as directory:
+            application = create_application(directory)
+            content = DEMO_DATASET_PATH.read_bytes()
+            uploaded = application.upload_anomaly_dataset("customer-flows.csv", content)
+            self.assertEqual(uploaded["rows"], 144)
+            renamed_duplicate = application.upload_anomaly_dataset("same data.csv", content)
+            self.assertEqual(renamed_duplicate["id"], uploaded["id"])
+            self.assertEqual(renamed_duplicate["rows"], 144)
+            report = application.anomaly_evaluate(uploaded["id"])
+            self.assertEqual(report["dataset"]["source"], "uploaded")
+            self.assertEqual(report["split"]["group_overlap"], 0)
+            thresholds = application.anomaly_thresholds(uploaded["id"])
+            self.assertEqual(thresholds["dataset"]["id"], uploaded["id"])
+            self.assertTrue(thresholds["thresholds"])
+            with self.assertRaisesRegex(ValueError, "missing required columns"):
+                application.upload_anomaly_dataset("bad.csv", b"wrong,columns\n1,2\n")
+            with self.assertRaisesRegex(ValueError, "without path separators"):
+                application.upload_anomaly_dataset("../outside.csv", content)
+            self.assertEqual(len(application.anomaly_datasets()["datasets"]), 2)
             application.close()
 
 

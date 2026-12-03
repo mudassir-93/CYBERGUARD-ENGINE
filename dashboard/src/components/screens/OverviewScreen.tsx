@@ -37,7 +37,7 @@ export function OverviewScreen() {
       <div>
         <h1 className="text-2xl font-bold">Operations Overview</h1>
         <p className="text-sm text-muted-foreground">
-          Local-first network security workspace. All data is simulated or passively captured.
+          Local-first operational status from persisted incidents and current capture telemetry.
         </p>
       </div>
 
@@ -99,7 +99,7 @@ export function OverviewScreen() {
         <CardContent>
           {!incidents || incidents.incidents.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No incidents yet. Run the C++ simulation or generate demo detections to explore the workflow.
+              No incidents recorded yet. Start live capture or run the C++ simulation to ingest detection events.
             </p>
           ) : (
             <div className="space-y-2">

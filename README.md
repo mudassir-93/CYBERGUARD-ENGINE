@@ -8,7 +8,7 @@
 
 CyberGuard Engine is an educational, local-first network-security workspace built around a C++20 network simulator. It models packet routing and firewall enforcement, aggregates network flows, generates bounded threat scenarios, and runs explainable detection heuristics. An optional Python sensor can passively capture IPv4 and IPv6 packet metadata from a selected local interface.
 
-This project is intended for learning, demonstration, and academic review. The simulator does not send real traffic. Optional live monitoring passively reads IPv4/IPv6 packet metadata from a selected interface; it does not modify or block traffic. The dashboard server is loopback-only and serves only its required static assets. The application is designed to run locally.
+This project is intended for learning, demonstration, and academic review. The simulator does not send real traffic. Optional live monitoring passively reads IPv4/IPv6 packet metadata from a selected interface; it does not modify or block traffic. The standard local dashboard server is loopback-only. A separate hosted deployment layout is available for a Vercel dashboard and a persistent Python backend; see [Hosted deployment](#hosted-deployment).
 
 ## Overview
 
@@ -52,16 +52,16 @@ Completed foundations include:
 - Leakage-aware, capture/session-grouped evaluation with precision, recall, F1, false-positive/negative rates, confusion matrix, and latency report
 - Manual dashboard anomaly scoring through a loopback-only API endpoint
 - Optional local Ollama incident explanations through the guided CLI and loopback-only API
-- Loopback-only enforcement for all API reads and writes
+- Loopback-only enforcement for local API reads and writes, with bearer-token enforcement for hosted non-loopback API access
 
 Not implemented yet:
 
 - production-grade network telemetry, calibrated detections, and IPv6/VLAN coverage
-- analyst authentication, authorization, multi-tenant operations, and production deployment hardening
+- multi-user identity, roles, and tenant isolation; hosted password access is a single shared deployment password, not enterprise identity
+- production deployment hardening and abuse monitoring
 - calibrated ML risk scoring and validation against representative labeled traffic
 - automated response or blocking actions
 - SFML interface
-- Docker deployment
 - autonomous AI investigation or response
 
 Detection rules are starter heuristics, not proof of compromise. Live capture inspects TCP SYN metadata but does not inspect authentication events, packet payloads, or process identity. See [docs/TRAFFIC_DETECTION.md](docs/TRAFFIC_DETECTION.md) for simulator thresholds and [docs/LIVE_MONITORING.md](docs/LIVE_MONITORING.md) for optional capture setup, detection limits, and permissions.
@@ -69,6 +69,22 @@ Detection rules are starter heuristics, not proof of compromise. Live capture in
 Object-oriented design, application composition, and dependency-injection conventions are documented in [docs/oop.md](docs/oop.md) and [docs/architecture.md](docs/architecture.md). The C++ simulator uses domain classes; the Python backend uses repositories, services, a composition root, and a guided CLI controller; the JavaScript dashboard uses five feature controllers. Declarative formats such as HTML/CSS/YAML remain declarative.
 
 Detailed project status and roadmap notes are available in [docs/development-process.md](docs/development-process.md), [docs/architecture.md](docs/architecture.md), and [docs/oop.md](docs/oop.md).
+
+## Hosted deployment
+
+The optional hosted layout serves the React dashboard from Vercel and forwards authenticated `/api/*` requests to a separately hosted Python service. SQLite and the C++ simulator remain on that persistent backend; Vercel's serverless filesystem is not used for application data. This is a demonstration deployment, not a production security boundary.
+
+1. Deploy the repository's `render.yaml` Blueprint to Render. It builds the C++ simulator into the backend image, stores SQLite data on a persistent disk, exposes `/healthz`, and generates `CYBERGUARD_API_TOKEN`. The Blueprint currently selects Render's paid `starter` plan; check Render's current pricing before creating it.
+2. Copy Render's generated `CYBERGUARD_API_TOKEN` from the backend service settings for use in Vercel. If you replace it manually, use a secret of at least 32 characters and update both services. The Docker image binds the API to `0.0.0.0`; keep the SQLite data directory on the configured persistent disk. Do not expose the backend without its bearer token.
+3. Import the repository into Vercel with the project root set to `dashboard`. Configure these server-side environment variables for the Vercel project:
+   - `CYBERGUARD_WEB_PASSWORD`: a unique password with at least 12 characters.
+   - `CYBERGUARD_SESSION_SECRET`: a random secret of at least 32 bytes.
+   - `CYBERGUARD_BACKEND_URL`: the backend's HTTPS origin only, with no path or API route.
+   - `CYBERGUARD_API_TOKEN`: the same secret used by the backend service.
+   - `CYBERGUARD_RATE_LIMIT_REDIS_URL` and `CYBERGUARD_RATE_LIMIT_REDIS_TOKEN`: the HTTPS REST URL and token for a shared Upstash Redis database. Login fails closed if either value is missing or the limiter is unavailable.
+4. Deploy/redeploy Vercel after setting the variables. Open the dashboard and sign in with `CYBERGUARD_WEB_PASSWORD`; the browser receives a 12-hour HttpOnly, SameSite=Strict session cookie. Use **Sign out** to clear it.
+
+The dashboard fails closed when authentication or shared rate-limit configuration is absent. The login limiter allows five failed attempts per client IP in a 15-minute window, using Upstash Redis so limits are shared across serverless instances; successful authentication clears that IP's failed-attempt counter. Ollama must be separately hosted and reachable from the backend; local `localhost` Ollama URLs will not point to the user's computer. Live packet capture may be unavailable on hosted infrastructure due to interface/permission limits and is intentionally reported as unavailable instead of simulated. Multi-user authorization is not implemented, so this remains an educational demonstration rather than a production identity system. Keep all secrets in the hosting providers' environment settings, never in Vite `VITE_*` variables or committed files.
 
 ## Repo structure
 
@@ -369,3 +385,13 @@ The application uses object-oriented components across the native and service la
 ## Optional local AI incident analyst
 
 CyberGuard can explain a persisted incident using a local Ollama model without a cloud API key. Install Ollama and pull a model (default: `llama3.2:3b`), then use `python backend/cli.py explain CG-INCIDENTID` or the interactive menu's option 7. The loopback-only API also exposes `POST /api/analyst/explain`. This feature is advisory only: it cannot change incident state, run commands, or block traffic. See [docs/LOCAL_AI_ANALYST.md](docs/LOCAL_AI_ANALYST.md) for setup, configuration, and limitations.
+
+## Runtime settings
+
+The dashboard Settings screen reads and saves supported runtime configuration to
+the local SQLite database. It includes a masked ThreatFox API key and explicit
+health checks for Ollama, ThreatFox, the anomaly-model artifact, and the native
+simulator. Host, port, and data-directory changes take effect after restarting
+the backend; changing the data directory does not migrate existing records.
+See [docs/SETTINGS.md](docs/SETTINGS.md) for the editable keys and security
+limitations.

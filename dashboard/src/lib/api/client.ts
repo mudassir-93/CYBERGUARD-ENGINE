@@ -37,6 +37,39 @@ export interface IncidentsResponse {
   summary: IncidentSummary
 }
 
+export interface ReportAnalytics {
+  incident_summary: IncidentSummary
+  detection_types: Record<string, { incidents: number; detections: number }>
+}
+
+export type KnowledgeCategory =
+  | "detection_rule"
+  | "configuration_guide"
+  | "security_procedure"
+  | "threat_note"
+
+export interface KnowledgeEntry {
+  id: string
+  category: KnowledgeCategory
+  title: string
+  content: string
+  tags: string[]
+  archived: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface KnowledgeEvidenceRecord {
+  incident: Incident
+  analyst_notes: Array<{
+    id: number
+    incident_id: string
+    note: string
+    author: string
+    created_at: string
+  }>
+}
+
 export interface Indicator {
   id: number
   type: string
@@ -67,9 +100,100 @@ export interface LiveInterface {
   description: string
 }
 
+export interface SimulatorNode {
+  id: string
+  kind: "host" | "switch" | "router" | "firewall"
+  address: string | null
+}
+
+export interface SimulatorEvent {
+  id: string
+  created_at: string
+  source: string
+  destination: string
+  protocol: "TCP" | "UDP" | "ICMP"
+  destination_port: number
+  status: "blocked" | "delivered"
+  path: string[]
+  hops: number
+  rule_evaluations: Array<{
+    device: string
+    matched_rule: string | null
+    action: "allow" | "block"
+  }>
+  message: string
+}
+
+export interface SimulatorTopology {
+  nodes: SimulatorNode[]
+  links: Array<{ source: string; destination: string; latency_ms: number }>
+  firewall_rules: Array<{
+    id: string
+    action: "allow" | "block"
+    protocol: string | null
+    destination_ports: number[]
+  }>
+}
+
 export interface Health {
   status: string
   service: string
+}
+
+export interface AnomalyDataset {
+  id: string
+  name: string
+  source: "synthetic_demo" | "uploaded"
+  size_bytes: number
+}
+
+export interface AnomalyScoreResult {
+  anomalous: boolean
+  score: number
+  decision_function: number
+  algorithm: string
+  training_samples: number
+  threshold: number
+  reasons: Array<{
+    feature: string
+    observed: number
+    baseline_median: number
+    robust_deviation: number
+  }>
+  disclaimer: string
+}
+
+export interface AnomalyScoreHistory {
+  entries: Array<{
+    id: number
+    scored_at: string
+    result: AnomalyScoreResult
+  }>
+  total: number
+}
+
+export interface RuntimeSettings {
+  CYBERGUARD_PORT: string
+  CYBERGUARD_HOST: string
+  CYBERGUARD_EXECUTABLE: string
+  CYBERGUARD_DATA_DIR: string
+  CYBERGUARD_OLLAMA_URL: string
+  CYBERGUARD_OLLAMA_MODEL: string
+  CYBERGUARD_ANOMALY_MODEL: string
+}
+
+export interface RuntimeSettingsResponse {
+  settings: RuntimeSettings
+  secrets: { CYBERGUARD_THREATFOX_API_KEY: { configured: boolean } }
+  restart_required: string[]
+}
+
+export interface ServiceCheck {
+  service: string
+  healthy: boolean
+  message: string
+  indicators_received?: number
+  executable?: string
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -77,18 +201,89 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json" },
     ...init,
   })
-  const body = await response.json().catch(() => ({}))
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    throw new Error(`Invalid JSON response (${response.status})`)
+  }
   if (!response.ok) {
-    const message = (body as { error?: string }).error || `Request failed (${response.status})`
+    const error = typeof body === "object" && body !== null && "error" in body
+      ? body.error
+      : undefined
+    const message = typeof error === "string" && error
+      ? error
+      : `Request failed (${response.status})`
     throw new Error(message)
   }
   return body as T
 }
 
 export const api = {
+  authSession: () => request<{ authenticated: boolean }>("/api/auth/session"),
+  authLogin: (password: string) =>
+    request<{ authenticated: boolean }>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ password }),
+    }),
+  authLogout: () =>
+    request<{ authenticated: boolean }>("/api/auth/logout", { method: "POST" }),
   health: () => request<Health>("/api/health"),
+  settings: () => request<RuntimeSettingsResponse>("/api/settings"),
+  updateSettings: (
+    settings: Partial<RuntimeSettings> & { CYBERGUARD_THREATFOX_API_KEY?: string },
+    clearThreatfoxApiKey = false,
+  ) => request<RuntimeSettingsResponse>("/api/settings", {
+    method: "PUT",
+    body: JSON.stringify({
+      settings,
+      clear_threatfox_api_key: clearThreatfoxApiKey,
+    }),
+  }),
+  checkService: (service: string) =>
+    request<ServiceCheck>("/api/settings/check", {
+      method: "POST",
+      body: JSON.stringify({ service }),
+    }),
   incidents: (status?: string) =>
     request<IncidentsResponse>("/api/incidents" + (status ? `?status=${encodeURIComponent(status)}` : "")),
+  reports: () => request<ReportAnalytics>("/api/reports"),
+  knowledge: (filters: {
+    category?: KnowledgeCategory
+    query?: string
+    includeArchived?: boolean
+    limit?: number
+    offset?: number
+  } = {}) => {
+    const params = new URLSearchParams()
+    if (filters.category) params.set("category", filters.category)
+    if (filters.query) params.set("q", filters.query)
+    if (filters.includeArchived) params.set("include_archived", "true")
+    if (filters.limit !== undefined) params.set("limit", String(filters.limit))
+    if (filters.offset !== undefined) params.set("offset", String(filters.offset))
+    const query = params.toString()
+    return request<{ entries: KnowledgeEntry[]; total: number }>(
+      "/api/knowledge" + (query ? `?${query}` : "")
+    )
+  },
+  knowledgeEvidence: (query?: string) =>
+    request<{ records: KnowledgeEvidenceRecord[]; total: number }>(
+      "/api/knowledge/evidence" + (query ? `?q=${encodeURIComponent(query)}` : "")
+    ),
+  createKnowledgeEntry: (entry: Pick<KnowledgeEntry, "category" | "title" | "content" | "tags">) =>
+    request<{ entry: KnowledgeEntry }>("/api/knowledge", {
+      method: "POST",
+      body: JSON.stringify(entry),
+    }),
+  updateKnowledgeEntry: (id: string, changes: Partial<KnowledgeEntry>) =>
+    request<{ entry: KnowledgeEntry }>(`/api/knowledge/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(changes),
+    }),
+  deleteKnowledgeEntry: (id: string) =>
+    request<{ deleted: boolean }>(`/api/knowledge/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    }),
   incident: (id: string) => request<{ incident: Incident }>(`/api/incidents/${encodeURIComponent(id)}`),
   updateStatus: (id: string, status: string, note?: string) =>
     request<{ incident: Incident }>(`/api/incidents/${encodeURIComponent(id)}/status`, {
@@ -106,13 +301,32 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   simulate: () => request<Record<string, unknown>>("/api/simulate", { method: "POST" }),
+  simulatorTopology: () => request<SimulatorTopology>("/api/simulator/topology"),
+  routeSimulatorPacket: (packet: {
+    source: string
+    destination: string
+    protocol: "TCP" | "UDP" | "ICMP"
+    destination_port: number
+  }) => request<{ event: SimulatorEvent }>("/api/simulator/route", {
+    method: "POST",
+    body: JSON.stringify(packet),
+  }),
+  simulatorEvents: (limit = 50, offset = 0) =>
+    request<{ events: SimulatorEvent[]; total: number }>(
+      `/api/simulator/events?limit=${limit}&offset=${offset}`
+    ),
   liveStatus: () => request<LiveStatus>("/api/live/status"),
   liveInterfaces: () => request<{ available: boolean; interfaces: LiveInterface[] }>("/api/live/interfaces"),
   liveStart: (interfaceName: string) =>
     request<LiveStatus>("/api/live/start", { method: "POST", body: JSON.stringify({ interface: interfaceName }) }),
   liveStop: () => request<LiveStatus>("/api/live/stop", { method: "POST" }),
-  indicators: (type?: string) =>
-    request<{ indicators: Indicator[] }>("/api/threat-intel" + (type ? `?type=${encodeURIComponent(type)}` : "")),
+  indicators: (type?: string, query?: string) => {
+    const params = new URLSearchParams()
+    if (type) params.set("type", type)
+    if (query?.trim()) params.set("q", query.trim())
+    const search = params.size ? `?${params.toString()}` : ""
+    return request<{ indicators: Indicator[] }>("/api/threat-intel" + search)
+  },
   importIndicators: (indicators: unknown[]) =>
     request<{ inserted: number; updated: number }>("/api/threat-intel/import", {
       method: "POST",
@@ -121,9 +335,19 @@ export const api = {
   syncThreatFox: (days: number) =>
     request<Record<string, unknown>>("/api/threat-intel/sync", { method: "POST", body: JSON.stringify({ days }) }),
   scoreAnomaly: (features: Record<string, unknown>) =>
-    request<{ result: Record<string, unknown> }>("/api/anomaly/score", {
+    request<{ result: AnomalyScoreResult }>("/api/anomaly/score", {
       method: "POST",
       body: JSON.stringify({ features }),
+    }),
+  anomalyScoreHistory: (limit = 20) =>
+    request<AnomalyScoreHistory>(`/api/anomaly/history?limit=${limit}`),
+  anomalyDatasets: () =>
+    request<{ datasets: AnomalyDataset[] }>("/api/anomaly/datasets"),
+  uploadAnomalyDataset: (file: File) =>
+    request<{ id: string; name: string; rows: number; size_bytes: number }>("/api/anomaly/datasets", {
+      method: "POST",
+      headers: { "Content-Type": "text/csv", "X-Dataset-Name": encodeURIComponent(file.name) },
+      body: file,
     }),
     anomalyStatus: () =>
       request<{
@@ -136,9 +360,10 @@ export const api = {
         loaded: boolean
         training_samples: number | null
       }>("/api/anomaly/status"),
-      anomalyEvaluate: () =>
+      anomalyEvaluate: (datasetId = "demo") =>
       request<{
         model: string
+        dataset: AnomalyDataset
         split: {
           method: string
           seed: number
@@ -157,15 +382,20 @@ export const api = {
           false_positive_rate: number
           false_negative_rate: number
           balanced_accuracy: number
+          confusion_matrix: {
+            labels: string[]
+            rows_actual_columns_predicted: number[][]
+          }
         }
         inference_latency_ms: {
           mean_per_observation: number
           p95_per_observation: number
         }
-      }>("/api/anomaly/evaluate"),
-  anomalyThresholds: () =>
+      }>(`/api/anomaly/evaluate?dataset=${encodeURIComponent(datasetId)}`),
+  anomalyThresholds: (datasetId = "demo") =>
     request<{
       model: string
+      dataset: AnomalyDataset
       thresholds: Array<{
         threshold: number
         false_positive_rate: number
@@ -181,7 +411,7 @@ export const api = {
         train_rows: number
         test_rows: number
       }
-    }>("/api/anomaly/thresholds"),
+    }>(`/api/anomaly/thresholds?dataset=${encodeURIComponent(datasetId)}`),
   graphAnalyze: () => request<Record<string, unknown>>("/api/graph/analyze"),
   graphIncident: (id: string) => request<Record<string, unknown>>(`/api/graph/incidents/${encodeURIComponent(id)}`),
   ragStatus: () => request<{ configured: boolean; chunks: number }>("/api/rag/status"),

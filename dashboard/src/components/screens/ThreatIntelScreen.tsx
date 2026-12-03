@@ -6,21 +6,24 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 export function ThreatIntelScreen() {
   const [indicators, setIndicators] = useState<Indicator[]>([])
   const [feed, setFeed] = useState("")
   const [days, setDays] = useState("3")
+  const [query, setQuery] = useState("")
+  const [indicatorType, setIndicatorType] = useState("all")
   const [message, setMessage] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
-      const result = await api.indicators()
+      const result = await api.indicators(indicatorType === "all" ? undefined : indicatorType, query)
       setIndicators(result.indicators)
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Unable to load indicators")
     }
-  }, [])
+  }, [indicatorType, query])
 
   useEffect(() => {
     load()
@@ -99,25 +102,63 @@ export function ThreatIntelScreen() {
           <CardTitle>Indicator catalog ({indicators.length})</CardTitle>
         </CardHeader>
         <CardContent>
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+            <Input
+              type="search"
+              aria-label="Search indicators"
+              placeholder="Search IOC, source, description, or tag"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="sm:max-w-sm"
+            />
+            <Select value={indicatorType} onValueChange={setIndicatorType}>
+              <SelectTrigger aria-label="Filter indicator type" className="sm:w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All indicator types</SelectItem>
+                <SelectItem value="ip">IP address</SelectItem>
+                <SelectItem value="domain">Domain</SelectItem>
+                <SelectItem value="md5">MD5</SelectItem>
+                <SelectItem value="sha1">SHA-1</SelectItem>
+                <SelectItem value="sha256">SHA-256</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
           {indicators.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No indicators yet. Import a trusted feed or sync ThreatFox.
+            <p className="text-sm text-muted-foreground" role="status">
+              {query || indicatorType !== "all"
+                ? "No indicators match these filters."
+                : "No indicators yet. Import a trusted feed or sync ThreatFox."}
             </p>
           ) : (
-            <div className="space-y-2">
-              {indicators.map((indicator) => (
-                <div key={indicator.id} className="flex items-center justify-between rounded-md border p-3">
-                  <div>
-                    <div className="font-medium">{indicator.value}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {indicator.type} · {indicator.source} · confidence {indicator.confidence}
-                    </div>
-                  </div>
-                  <Badge variant={indicator.severity === "critical" ? "destructive" : "secondary"}>
-                    {indicator.severity}
-                  </Badge>
-                </div>
-              ))}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b text-muted-foreground">
+                  <tr>
+                    <th scope="col" className="py-2 pr-4">Indicator</th>
+                    <th scope="col" className="py-2 pr-4">Type / source</th>
+                    <th scope="col" className="py-2 pr-4">Confidence</th>
+                    <th scope="col" className="py-2 pr-4">Severity</th>
+                    <th scope="col" className="py-2">Last seen</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {indicators.map((indicator) => (
+                    <tr key={indicator.id} className="border-b last:border-0">
+                      <td className="py-3 pr-4 font-medium">{indicator.value}</td>
+                      <td className="py-3 pr-4">{indicator.type} · {indicator.source}</td>
+                      <td className="py-3 pr-4">{indicator.confidence}%</td>
+                      <td className="py-3 pr-4">
+                        <Badge variant={indicator.severity === "critical" ? "destructive" : "secondary"}>
+                          {indicator.severity}
+                        </Badge>
+                      </td>
+                      <td className="py-3">{indicator.last_seen ?? "Unknown"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </CardContent>

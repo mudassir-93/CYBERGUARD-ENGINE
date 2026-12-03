@@ -50,8 +50,8 @@ def score_observation(observation,model,threshold=0.0):
     estimator=model.get("estimator")
     prediction=int(estimator.predict([vector])[0])
     decision=float(estimator.decision_function([vector])[0])
-    # A lower decision-function threshold is more sensitive (flags more as
-    # anomalous); the default 0.0 matches sklearn's predict() boundary.
+    # A higher decision-function threshold is more sensitive; 0.0 matches
+    # sklearn's predict() boundary.
     anomalous = decision < float(threshold)
     reasons=[]
     for index,name in enumerate(FEATURES):

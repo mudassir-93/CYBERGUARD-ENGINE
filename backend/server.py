@@ -1,11 +1,12 @@
 import json
 import ipaddress
+import hmac
 import os
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from application import CyberGuardApplication, create_application
+from application import MAX_ANOMALY_DATASET_BYTES, CyberGuardApplication, create_application
 from threatfox_feed import ThreatFoxError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -78,6 +79,8 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
         self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         self.send_header("Content-Security-Policy",
                          "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; "
+                         "style-src-elem 'self' https://fonts.googleapis.com 'unsafe-inline'; "
+                         "style-src-attr 'unsafe-inline'; "
                          "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; "
                          "connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'")
         super().end_headers()
@@ -98,6 +101,17 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
             return ipaddress.ip_address(self.client_address[0]).is_loopback
         except (ValueError, IndexError):
             return False
+
+    def _is_api_client_authorized(self):
+        if self._is_loopback_client():
+            return True
+        token = os.environ.get("CYBERGUARD_API_TOKEN", "")
+        authorization = self.headers.get("Authorization", "")
+        return (
+            len(token) >= 32
+            and authorization.startswith("Bearer ")
+            and hmac.compare_digest(authorization[7:], token)
+        )
 
     def _body(self):
         raw_length = self.headers.get("Content-Length", "")
@@ -122,13 +136,25 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlsplit(self.path)
-        if parsed.path.startswith("/api/") and not self._is_loopback_client():
-            return self._json(403, {"error": "CyberGuard API is restricted to local clients"})
+        if parsed.path == "/healthz":
+            return self._json(200, {"status": "ok"})
+        if parsed.path.startswith("/api/") and not self._is_api_client_authorized():
+            return self._json(403, {"error": "CyberGuard API request is not authorized"})
         if parsed.path == "/api/rag/status":
             return self._json(200, self.application.rag_status())
         if parsed.path == "/api/graph/analyze":
             try:
                 return self._json(200, self.application.graph_analyze())
+            except (ValueError, TypeError) as error:
+                return self._json(400, {"error": str(error)})
+        if parsed.path == "/api/simulator/topology":
+            return self._json(200, self.application.simulator_topology())
+        if parsed.path == "/api/simulator/events":
+            query = parse_qs(parsed.query)
+            try:
+                limit = int(query.get("limit", ["50"])[0])
+                offset = int(query.get("offset", ["0"])[0])
+                return self._json(200, self.application.simulator_events(limit, offset))
             except (ValueError, TypeError) as error:
                 return self._json(400, {"error": str(error)})
         if parsed.path.startswith("/api/graph/incidents/"):
@@ -139,18 +165,56 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
                 return self._json(404, {"error": "Incident not found"})
         if parsed.path == "/api/health":
             return self._json(200, {"status": "ok", "service": "cyberguard-local-api"})
+        if parsed.path == "/api/settings":
+            return self._json(200, self.application.settings())
         if parsed.path == "/api/anomaly/status":
             return self._json(200, self.application.anomaly_status())
+        if parsed.path == "/api/anomaly/history":
+            try:
+                limit = int(parse_qs(parsed.query).get("limit", ["20"])[0])
+                return self._json(200, self.application.anomaly_score_history(limit))
+            except (ValueError, TypeError) as error:
+                return self._json(400, {"error": str(error)})
+        if parsed.path == "/api/reports":
+            return self._json(200, self.application.report_analytics())
+        if parsed.path == "/api/knowledge/evidence":
+            query = parse_qs(parsed.query)
+            try:
+                return self._json(200, self.application.knowledge_evidence(
+                    query.get("q", [None])[0],
+                    int(query.get("limit", ["100"])[0]),
+                ))
+            except (ValueError, TypeError) as error:
+                return self._json(400, {"error": str(error)})
+        if parsed.path == "/api/knowledge":
+            query = parse_qs(parsed.query)
+            try:
+                include_archived = query.get("include_archived", ["false"])[0]
+                if include_archived not in ("true", "false"):
+                    raise ValueError("include_archived must be true or false")
+                return self._json(200, self.application.knowledge.list_entries(
+                    category=query.get("category", [None])[0],
+                    query=query.get("q", [None])[0],
+                    include_archived=include_archived == "true",
+                    limit=int(query.get("limit", ["100"])[0]),
+                    offset=int(query.get("offset", ["0"])[0]),
+                ))
+            except (ValueError, TypeError) as error:
+                return self._json(400, {"error": str(error)})
+        if parsed.path == "/api/anomaly/datasets":
+            return self._json(200, self.application.anomaly_datasets())
         if parsed.path == "/api/anomaly/evaluate":
             try:
-                return self._json(200, self.application.anomaly_evaluate())
+                dataset_id = parse_qs(parsed.query).get("dataset", [None])[0]
+                return self._json(200, self.application.anomaly_evaluate(dataset_id))
             except ImportError as error:
                 return self._json(503, {"error": str(error)})
             except (ValueError, RuntimeError) as error:
                 return self._json(400, {"error": str(error)})
         if parsed.path == "/api/anomaly/thresholds":
             try:
-                return self._json(200, self.application.anomaly_thresholds())
+                dataset_id = parse_qs(parsed.query).get("dataset", [None])[0]
+                return self._json(200, self.application.anomaly_thresholds(dataset_id))
             except ImportError as error:
                 return self._json(503, {"error": str(error)})
             except (ValueError, RuntimeError) as error:
@@ -165,7 +229,11 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/threat-intel":
             query = parse_qs(parsed.query)
             try:
-                return self._json(200, {"indicators": self.application.threat_intelligence.list_indicators(query.get("type", [None])[0], int(query.get("limit", ["100"])[0]))})
+                return self._json(200, {"indicators": self.application.threat_intelligence.list_indicators(
+                    query.get("type", [None])[0],
+                    int(query.get("limit", ["100"])[0]),
+                    query.get("q", [None])[0],
+                )})
             except (ValueError, TypeError) as error:
                 return self._json(400, {"error": str(error)})
         if parsed.path == "/api/incidents":
@@ -191,8 +259,25 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         path = urlsplit(self.path).path
-        if path.startswith("/api/") and not self._is_loopback_client():
-            return self._json(403, {"error": "CyberGuard API is restricted to local clients"})
+        if path.startswith("/api/") and not self._is_api_client_authorized():
+            return self._json(403, {"error": "CyberGuard API request is not authorized"})
+        if path == "/api/settings/check":
+            try:
+                service = self._body().get("service")
+                return self._json(200, self.application.check_service(service))
+            except ValueError as error:
+                return self._json(400, {"error": str(error)})
+            except ThreatFoxError as error:
+                return self._json(503, {"error": str(error)})
+            except FileNotFoundError as error:
+                return self._json(503, {"error": str(error)})
+            except RuntimeError as error:
+                return self._json(503, {"error": str(error)})
+        if path == "/api/knowledge":
+            try:
+                return self._json(201, {"entry": self.application.knowledge.create(self._body())})
+            except ValueError as error:
+                return self._json(400, {"error": str(error)})
         if path == "/api/rag/query":
             try:
                 payload = self._body()
@@ -240,6 +325,20 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
                 return self._json(503, {"error": str(error)})
             except (ValueError, TypeError) as error:
                 return self._json(400, {"error": str(error)})
+        if path == "/api/anomaly/datasets":
+            try:
+                raw_length = self.headers.get("Content-Length", "")
+                if not raw_length.isdigit() or not 1 <= int(raw_length) <= MAX_ANOMALY_DATASET_BYTES:
+                    raise ValueError("CSV request body must be between 1 byte and 5 MB")
+                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "text/csv":
+                    raise ValueError("Content-Type must be text/csv")
+                filename = unquote(self.headers.get("X-Dataset-Name", ""))
+                content = self.rfile.read(int(raw_length))
+                if len(content) != int(raw_length):
+                    raise ValueError("CSV request body ended before Content-Length bytes were received")
+                return self._json(201, self.application.upload_anomaly_dataset(filename, content))
+            except ValueError as error:
+                return self._json(400, {"error": str(error)})
         if path == "/api/threat-intel/sync":
             try:
                 payload = self._body()
@@ -275,6 +374,13 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
                 return self._json(503, {"error": str(error)})
             except (RuntimeError, ValueError) as error:
                 return self._json(500, {"error": str(error)})
+        if path == "/api/simulator/route":
+            try:
+                return self._json(201, {
+                    "event": self.application.route_simulator_packet(self._body())
+                })
+            except ValueError as error:
+                return self._json(400, {"error": str(error)})
         if path == "/api/live/start":
             try:
                 payload = self._body()
@@ -297,8 +403,22 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
 
     def do_PATCH(self):
         path = urlsplit(self.path).path
-        if path.startswith("/api/") and not self._is_loopback_client():
-            return self._json(403, {"error": "CyberGuard API is restricted to local clients"})
+        if path.startswith("/api/") and not self._is_api_client_authorized():
+            return self._json(403, {"error": "CyberGuard API request is not authorized"})
+        knowledge_prefix = "/api/knowledge/"
+        if path.startswith(knowledge_prefix):
+            identifier = path[len(knowledge_prefix):]
+            if not identifier or "/" in identifier or identifier == "evidence":
+                return self._json(404, {"error": "Knowledge entry not found"})
+            try:
+                entry = self.application.knowledge.update(identifier, self._body())
+                if entry is None:
+                    return self._json(404, {"error": "Knowledge entry not found"})
+                return self._json(200, {"entry": entry})
+            except ValueError as error:
+                return self._json(400, {"error": str(error)})
+            except Exception:
+                return self._json(500, {"error": "Unable to update knowledge entry"})
         prefix, suffix = "/api/incidents/", "/status"
         if not path.startswith(prefix) or not path.endswith(suffix):
             return self._json(404, {"error": "Endpoint not found"})
@@ -316,16 +436,50 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
         except Exception:
             return self._json(500, {"error": "Unable to update incident"})
 
+    def do_DELETE(self):
+        path = urlsplit(self.path).path
+        if path.startswith("/api/") and not self._is_api_client_authorized():
+            return self._json(403, {"error": "CyberGuard API request is not authorized"})
+        prefix = "/api/knowledge/"
+        if not path.startswith(prefix):
+            return self._json(404, {"error": "Endpoint not found"})
+        identifier = path[len(prefix):]
+        if not identifier or "/" in identifier or identifier == "evidence":
+            return self._json(404, {"error": "Knowledge entry not found"})
+        if not self.application.knowledge.delete(identifier):
+            return self._json(404, {"error": "Knowledge entry not found"})
+        return self._json(200, {"deleted": True})
+
+    def do_PUT(self):
+        path = urlsplit(self.path).path
+        if path.startswith("/api/") and not self._is_api_client_authorized():
+            return self._json(403, {"error": "CyberGuard API request is not authorized"})
+        if path != "/api/settings":
+            return self._json(404, {"error": "Endpoint not found"})
+        try:
+            payload = self._body()
+            clear_secret = payload.get("clear_threatfox_api_key", False)
+            if not isinstance(clear_secret, bool):
+                raise ValueError("clear_threatfox_api_key must be a boolean")
+            return self._json(200, self.application.update_settings(
+                payload.get("settings"),
+                clear_threatfox_api_key=clear_secret,
+            ))
+        except ValueError as error:
+            return self._json(400, {"error": str(error)})
+
 
 def create_server(host: str = "127.0.0.1", port: int = 8000,
                   application: CyberGuardApplication | None = None) -> ThreadingHTTPServer:
-    """Create a loopback-only server with an explicitly injected application."""
+    """Create a server, requiring a strong bearer token for non-loopback binds."""
     try:
         address = ipaddress.ip_address(host)
     except ValueError as error:
-        raise ValueError("CyberGuard server host must be a numeric loopback IP address") from error
-    if not address.is_loopback:
-        raise ValueError("CyberGuard is local-only; bind to 127.0.0.1, not a LAN or public address")
+        raise ValueError("CyberGuard server host must be a numeric IP address") from error
+    if not address.is_loopback and len(os.environ.get("CYBERGUARD_API_TOKEN", "")) < 32:
+        raise ValueError(
+            "Non-loopback binds require CYBERGUARD_API_TOKEN to be at least 32 characters"
+        )
     if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
         raise ValueError("port must be an integer between 0 and 65535")
     server = ThreadingHTTPServer((host, port), CyberGuardHandler)
@@ -334,14 +488,15 @@ def create_server(host: str = "127.0.0.1", port: int = 8000,
 
 
 if __name__ == "__main__":
-    host = os.environ.get("CYBERGUARD_HOST", "127.0.0.1")
+    application = create_application()
+    settings = application.settings()["settings"]
+    host = settings["CYBERGUARD_HOST"]
     try:
-        port = int(os.environ.get("CYBERGUARD_PORT", "8000"))
+        port = int(settings["CYBERGUARD_PORT"])
     except ValueError as error:
         raise SystemExit("CYBERGUARD_PORT must be an integer between 1 and 65535") from error
     if not 1 <= port <= 65535:
         raise SystemExit("CYBERGUARD_PORT must be an integer between 1 and 65535")
-    application = create_application()
     server = create_server(host, port, application)
     print(f"Serving CyberGuard on {host}:{port} (open http://localhost:{port}/ in your browser)")
     try:

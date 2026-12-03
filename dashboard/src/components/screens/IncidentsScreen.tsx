@@ -1,5 +1,5 @@
 ﻿import { useCallback, useEffect, useState } from "react"
-import { RefreshCw, Play, Plus } from "lucide-react"
+import { RefreshCw, Play } from "lucide-react"
 import { api, type Incident, type IncidentsResponse } from "@/lib/api/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -7,19 +7,15 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
-const DEMO_SAMPLES = [
-  { type: "port_scan", source_ip: "10.0.0.20", destination_ip: "10.0.0.10", destination_port: 443, protocol: "TCP", summary: "PC-01 contacted many service ports on the server", evidence: { distinct_ports: 12, threshold: 10, window_seconds: 60, source: "local-demo" } },
-  { type: "brute_force", source_ip: "10.0.0.21", destination_ip: "10.0.0.10", destination_port: 22, protocol: "TCP", summary: "Repeated failed connection attempts to SSH service", evidence: { failed_attempts: 8, threshold: 5, window_seconds: 60, source: "local-demo" } },
-  { type: "dos", source_ip: "10.0.0.22", destination_ip: "10.0.0.10", destination_port: 80, protocol: "TCP", summary: "High-volume packet burst against the web server", evidence: { packet_count: 180, threshold: 100, window_seconds: 10, source: "local-demo" } },
-  { type: "lateral_movement", source_ip: "10.0.0.23", destination_ip: "10.0.0.24", destination_port: 445, protocol: "TCP", summary: "Internal workstation contacted multiple private hosts", evidence: { distinct_internal_destinations: 5, threshold: 3, window_seconds: 60, source: "local-demo" } },
-]
-
 export function IncidentsScreen() {
   const [data, setData] = useState<IncidentsResponse | null>(null)
   const [statusFilter, setStatusFilter] = useState("")
   const [message, setMessage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [noteText, setNoteText] = useState<Record<string, string>>({})
+  const [expandedIncidentId, setExpandedIncidentId] = useState<string | null>(null)
+  const [incidentDetails, setIncidentDetails] = useState<Record<string, Incident>>({})
+  const [loadingIncidentId, setLoadingIncidentId] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     try {
@@ -47,19 +43,6 @@ export function IncidentsScreen() {
     }
   }
 
-  async function generateDemo() {
-    setMessage("Generating local demo detections…")
-    try {
-      for (const sample of DEMO_SAMPLES) {
-        await api.ingestDetection(sample)
-      }
-      setMessage("Four local demo detections submitted. These are simulated examples, not live network findings.")
-      await load()
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Demo generation failed")
-    }
-  }
-
   async function updateStatus(incident: Incident, status: string) {
     try {
       await api.updateStatus(incident.id, status)
@@ -78,7 +61,39 @@ export function IncidentsScreen() {
       setNoteText((prev) => ({ ...prev, [incident.id]: "" }))
       setMessage(`Investigation note saved for ${incident.id}.`)
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Unable to save note")
+      setMessage(err instanceof Error ? err.message : "Unable to save the investigation note")
+      return
+    }
+
+    await load()
+    if (expandedIncidentId === incident.id) {
+      try {
+        const result = await api.incident(incident.id)
+        setIncidentDetails((previous) => ({ ...previous, [incident.id]: result.incident }))
+      } catch (err) {
+        setMessage(
+          `Note saved, but incident details could not be refreshed: ${
+            err instanceof Error ? err.message : "unknown error"
+          }`
+        )
+      }
+    }
+  }
+
+  async function toggleIncidentDetails(incidentId: string) {
+    if (expandedIncidentId === incidentId) {
+      setExpandedIncidentId(null)
+      return
+    }
+    setExpandedIncidentId(incidentId)
+    setLoadingIncidentId(incidentId)
+    try {
+      const result = await api.incident(incidentId)
+      setIncidentDetails((previous) => ({ ...previous, [incidentId]: result.incident }))
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "Unable to load incident evidence")
+    } finally {
+      setLoadingIncidentId(null)
     }
   }
 
@@ -99,9 +114,6 @@ export function IncidentsScreen() {
           </Button>
           <Button variant="outline" onClick={runSimulation}>
             <Play className="h-4 w-4" /> Run C++ simulation
-          </Button>
-          <Button onClick={generateDemo}>
-            <Plus className="h-4 w-4" /> Generate demo incidents
           </Button>
         </div>
       </div>
@@ -130,7 +142,11 @@ export function IncidentsScreen() {
       {!data || data.incidents.length === 0 ? (
         <Card>
           <CardContent className="p-6 text-sm text-muted-foreground">
-            No incidents match this view. Generate local demo detections to explore the workflow.
+            {!data
+              ? "Loading incidents…"
+              : statusFilter
+                ? "No incidents match this status filter."
+                : "No incidents recorded yet. Start live capture or run the C++ simulation to ingest real detection events."}
           </CardContent>
         </Card>
       ) : (
@@ -178,12 +194,68 @@ export function IncidentsScreen() {
                     Add note
                   </Button>
                 </div>
-                <details className="text-sm">
-                  <summary className="cursor-pointer text-muted-foreground">View evidence</summary>
-                  <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-3 text-xs">
-                    {JSON.stringify(incident.evidence, null, 2)}
-                  </pre>
-                </details>
+                <Button
+                  variant="outline"
+                  onClick={() => void toggleIncidentDetails(incident.id)}
+                  aria-expanded={expandedIncidentId === incident.id}
+                >
+                  {expandedIncidentId === incident.id ? "Hide investigation details" : "Inspect evidence & history"}
+                </Button>
+                {expandedIncidentId === incident.id && (
+                  <div className="space-y-4 rounded-md border p-4 text-sm">
+                    {loadingIncidentId === incident.id ? (
+                      <p role="status">Loading incident evidence…</p>
+                    ) : incidentDetails[incident.id] ? (
+                      <>
+                        <section>
+                          <h3 className="mb-2 font-medium">Evidence</h3>
+                          <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">
+                            {JSON.stringify(incidentDetails[incident.id].evidence, null, 2)}
+                          </pre>
+                        </section>
+                        <section>
+                          <h3 className="mb-2 font-medium">Event history</h3>
+                          {incidentDetails[incident.id].timeline?.length ? (
+                            <ol className="space-y-2">
+                              {incidentDetails[incident.id].timeline?.map((event, index) => (
+                                <li key={`${String(event.created_at ?? "event")}-${index}`} className="rounded-md border p-2">
+                                  <p>{typeof event.message === "string" ? event.message : "Incident event"}</p>
+                                  {typeof event.created_at === "string" && (
+                                    <p className="text-xs text-muted-foreground">{event.created_at}</p>
+                                  )}
+                                </li>
+                              ))}
+                            </ol>
+                          ) : (
+                            <p className="text-muted-foreground">No status or detection events recorded.</p>
+                          )}
+                        </section>
+                        <section>
+                          <h3 className="mb-2 font-medium">Investigation notes</h3>
+                          {incidentDetails[incident.id].analyst_notes?.length ? (
+                            <ol className="space-y-2">
+                              {incidentDetails[incident.id].analyst_notes?.map((note, index) => (
+                                <li key={String(note.id ?? index)} className="rounded-md border p-2">
+                                  <p className="whitespace-pre-wrap">{typeof note.note === "string" ? note.note : ""}</p>
+                                  <p className="mt-1 text-xs text-muted-foreground">
+                                    {typeof note.author === "string" ? note.author : "Analyst"}
+                                    {typeof note.created_at === "string" ? ` · ${note.created_at}` : ""}
+                                  </p>
+                                </li>
+                              ))}
+                            </ol>
+                          ) : (
+                            <p className="text-muted-foreground">No investigation notes recorded.</p>
+                          )}
+                        </section>
+                      </>
+                    ) : (
+                      <p role="status" className="text-muted-foreground">
+                        Incident details are unavailable. Try closing and reopening this section.
+                      </p>
+                    )}
+                  </div>
+                )}
               </CardContent>
             </Card>
           ))}

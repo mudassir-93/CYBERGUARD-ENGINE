@@ -96,6 +96,14 @@ class EvaluationTests(unittest.TestCase):
             self.assertIn("false_positive_rate", entry)
             self.assertIn("false_negative_rate", entry)
             self.assertIn("recall_malicious", entry)
+        self.assertLessEqual(
+            report["thresholds"][0]["recall_malicious"],
+            report["thresholds"][-1]["recall_malicious"],
+        )
+        self.assertLessEqual(
+            report["thresholds"][0]["false_positive_rate"],
+            report["thresholds"][-1]["false_positive_rate"],
+        )
 
     def test_threshold_sweep_rejects_invalid_thresholds(self):
         with self.assertRaises(ValueError):
