@@ -200,6 +200,64 @@ def evaluate_rows(rows: list[dict], *, test_fraction: float = 0.25, seed: int = 
     }
 
 
+def threshold_sweep(rows: list[dict], *, thresholds: list[float] | None = None,
+                    test_fraction: float = 0.25, seed: int = 42,
+                    contamination: float = 0.03, n_estimators: int = 200) -> dict:
+    """Evaluate the model at several decision-function thresholds.
+
+    Returns per-threshold false-positive and false-negative rates so an analyst
+    can tune sensitivity. A lower threshold flags more observations as anomalous
+    (higher recall, higher false-positive rate); a higher threshold is stricter.
+    """
+    if thresholds is None:
+        thresholds = [-0.2, -0.1, 0.0, 0.1, 0.2]
+    if not thresholds or not all(isinstance(t, (int, float)) and not isinstance(t, bool) for t in thresholds):
+        raise ValueError("thresholds must be a non-empty list of numbers")
+    try:
+        from ml_isolation_forest import train_model, score_observation
+    except ImportError as error:
+        raise ImportError("Install optional ML dependencies from requirements-ml.txt") from error
+    train, test = split_by_group(rows, test_fraction, seed)
+    train_benign = [row["features"] for row in train if row["label"] == "benign"]
+    if len(train_benign) < 50:
+        raise ValueError("At least 50 benign training observations are required")
+    model = train_model(train_benign, contamination=contamination, n_estimators=n_estimators)
+    actual = [row["label"] for row in test]
+    rows_by_threshold = []
+    for threshold in thresholds:
+        predicted = []
+        for row in test:
+            result = score_observation(row["features"], model, threshold)
+            predicted.append("malicious" if result["anomalous"] else "benign")
+        metrics = _metrics(actual, predicted)
+        rows_by_threshold.append({
+            "threshold": float(threshold),
+            "false_positive_rate": metrics["false_positive_rate"],
+            "false_negative_rate": metrics["false_negative_rate"],
+            "recall_malicious": metrics["recall_malicious"],
+            "precision_malicious": metrics["precision_malicious"],
+            "accuracy": metrics["accuracy"],
+        })
+    return {
+        "schema_version": 1,
+        "model": "IsolationForest",
+        "thresholds": rows_by_threshold,
+        "split": {
+            "method": "deterministic_group_holdout",
+            "seed": seed,
+            "train_groups": len({row["group"] for row in train}),
+            "test_groups": len({row["group"] for row in test}),
+            "group_overlap": len({row["group"] for row in train}.intersection({row["group"] for row in test})),
+            "train_rows": len(train),
+            "test_rows": len(test),
+        },
+        "limitations": [
+            "Threshold tuning is an analyst aid; it does not establish production readiness.",
+            "Choose a threshold on a separate validation set, then evaluate once on untouched test data.",
+        ],
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Evaluate CyberGuard Isolation Forest using capture/session-disjoint CSV holdout"

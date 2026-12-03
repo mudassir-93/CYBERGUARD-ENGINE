@@ -127,6 +127,19 @@ class CyberGuardApplication:
         rows = load_labeled_rows(dataset_path, "label", "capture_id", "benign")
         return evaluate_rows(rows, seed=42)
 
+    def anomaly_thresholds(self, dataset_path: str | Path | None = None) -> dict[str, Any]:
+        """Run a threshold sweep over the Isolation Forest decision function.
+
+        Returns per-threshold false-positive and false-negative rates so an
+        analyst can tune sensitivity. Uses the synthetic demo dataset by default.
+        """
+        from ml_evaluate import load_labeled_rows, threshold_sweep
+
+        if dataset_path is None:
+            dataset_path = Path(__file__).resolve().parent.parent / "examples" / "synthetic-flow-demo.csv"
+        rows = load_labeled_rows(dataset_path, "label", "capture_id", "benign")
+        return threshold_sweep(rows, seed=42)
+
     def close(self) -> None:
         """Stop long-running local resources owned by this application."""
         self.live_monitor.stop()

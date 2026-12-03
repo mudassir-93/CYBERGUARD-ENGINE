@@ -148,6 +148,13 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
                 return self._json(503, {"error": str(error)})
             except (ValueError, RuntimeError) as error:
                 return self._json(400, {"error": str(error)})
+        if parsed.path == "/api/anomaly/thresholds":
+            try:
+                return self._json(200, self.application.anomaly_thresholds())
+            except ImportError as error:
+                return self._json(503, {"error": str(error)})
+            except (ValueError, RuntimeError) as error:
+                return self._json(400, {"error": str(error)})
         if parsed.path == "/api/live/status":
             return self._json(200, self.application.live_monitor.status())
         if parsed.path == "/api/live/interfaces":

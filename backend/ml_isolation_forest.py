@@ -41,13 +41,18 @@ def load_model(path):
         raise ValueError("Unsupported Isolation Forest model artifact")
     return model
 
-def score_observation(observation,model):
+def score_observation(observation,model,threshold=0.0):
     if not isinstance(model,dict) or model.get("version")!=1 or model.get("algorithm")!="IsolationForest":
         raise ValueError("Unsupported Isolation Forest model")
+    if not math.isfinite(float(threshold)):
+        raise ValueError("threshold must be finite")
     vector=_features(observation)
     estimator=model.get("estimator")
     prediction=int(estimator.predict([vector])[0])
     decision=float(estimator.decision_function([vector])[0])
+    # A lower decision-function threshold is more sensitive (flags more as
+    # anomalous); the default 0.0 matches sklearn's predict() boundary.
+    anomalous = decision < float(threshold)
     reasons=[]
     for index,name in enumerate(FEATURES):
         stats=model["feature_baseline"][name]; center=float(stats["median"]); mad=float(stats["mad"])
@@ -57,9 +62,10 @@ def score_observation(observation,model):
             reasons.append({"feature":name,"observed":vector[index],"baseline_median":center,
                             "robust_deviation":round(deviation,2)})
     reasons.sort(key=lambda item:item["robust_deviation"],reverse=True)
-    return {"anomalous":prediction==-1,"decision_function":round(decision,6),
+    return {"anomalous":anomalous,"decision_function":round(decision,6),
             "score":round(max(0.0,min(100.0,50.0-decision*100.0)),1),
             "algorithm":"IsolationForest","training_samples":model["training_samples"],
+            "threshold":float(threshold),
             "reasons":reasons[:5],
             "disclaimer":"Model score is not a calibrated probability; validate false positives on representative labeled traffic."}
 
@@ -76,8 +82,8 @@ class IsolationForestAnalyzer:
     def from_file(cls, path):
         return cls(load_model(path))
 
-    def score(self, observation):
-        return score_observation(observation, self._model)
+    def score(self, observation, threshold=0.0):
+            return score_observation(observation, self._model, threshold)
 
     @property
     def training_samples(self):

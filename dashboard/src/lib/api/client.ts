@@ -163,6 +163,25 @@ export const api = {
           p95_per_observation: number
         }
       }>("/api/anomaly/evaluate"),
+  anomalyThresholds: () =>
+    request<{
+      model: string
+      thresholds: Array<{
+        threshold: number
+        false_positive_rate: number
+        false_negative_rate: number
+        recall_malicious: number
+        precision_malicious: number
+        accuracy: number
+      }>
+      split: {
+        train_groups: number
+        test_groups: number
+        group_overlap: number
+        train_rows: number
+        test_rows: number
+      }
+    }>("/api/anomaly/thresholds"),
   graphAnalyze: () => request<Record<string, unknown>>("/api/graph/analyze"),
   graphIncident: (id: string) => request<Record<string, unknown>>(`/api/graph/incidents/${encodeURIComponent(id)}`),
   ragStatus: () => request<{ configured: boolean; chunks: number }>("/api/rag/status"),

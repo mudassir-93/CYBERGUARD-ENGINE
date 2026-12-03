@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ml_anomaly import FEATURES
-from ml_evaluate import evaluate_rows, load_labeled_rows, split_by_group
+from ml_evaluate import evaluate_rows, load_labeled_rows, split_by_group, threshold_sweep
 
 try:
     import sklearn  # noqa: F401
@@ -85,6 +85,21 @@ class EvaluationTests(unittest.TestCase):
             path.write_text(",".join(columns) + "\n" + "\n".join(rows) + "\n", encoding="utf-8")
             loaded = load_labeled_rows(path, "label", "capture_id", "benign")
             self.assertEqual([row["label"] for row in loaded], ["benign", "malicious"])
+
+    @unittest.skipUnless(ML_AVAILABLE, "optional scikit-learn dependencies are not installed")
+    def test_threshold_sweep_reports_per_threshold_rates(self):
+        report = threshold_sweep(fixture_rows(), thresholds=[-0.1, 0.0, 0.1], seed=13)
+        self.assertEqual(report["model"], "IsolationForest")
+        self.assertEqual(len(report["thresholds"]), 3)
+        self.assertEqual(report["split"]["group_overlap"], 0)
+        for entry in report["thresholds"]:
+            self.assertIn("false_positive_rate", entry)
+            self.assertIn("false_negative_rate", entry)
+            self.assertIn("recall_malicious", entry)
+
+    def test_threshold_sweep_rejects_invalid_thresholds(self):
+        with self.assertRaises(ValueError):
+            threshold_sweep(fixture_rows(), thresholds=[])
 
 
 if __name__ == "__main__":

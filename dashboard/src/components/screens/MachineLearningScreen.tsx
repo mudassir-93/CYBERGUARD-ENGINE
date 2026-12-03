@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react"
+import { useEffect, useState } from "react"
 import { Brain, Database, Gauge, ShieldAlert } from "lucide-react"
 import { api } from "@/lib/api/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -43,6 +43,25 @@ interface EvaluationReport {
   }
 }
 
+interface ThresholdReport {
+  model: string
+  thresholds: Array<{
+    threshold: number
+    false_positive_rate: number
+    false_negative_rate: number
+    recall_malicious: number
+    precision_malicious: number
+    accuracy: number
+  }>
+  split: {
+    train_groups: number
+    test_groups: number
+    group_overlap: number
+    train_rows: number
+    test_rows: number
+  }
+}
+
 export function MachineLearningScreen() {
   const [features, setFeatures] = useState(
     '{"packet_rate":12,"distinct_ports":2,"failed_attempts":0,"bytes_per_second":2048,"destination_fanout":1}'
@@ -53,6 +72,8 @@ export function MachineLearningScreen() {
   const [statusError, setStatusError] = useState<string | null>(null)
   const [evaluation, setEvaluation] = useState<EvaluationReport | null>(null)
   const [evaluationError, setEvaluationError] = useState<string | null>(null)
+  const [thresholds, setThresholds] = useState<ThresholdReport | null>(null)
+  const [thresholdsError, setThresholdsError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -69,6 +90,13 @@ export function MachineLearningScreen() {
       })
       .catch((err) => {
         if (!cancelled) setEvaluationError(err instanceof Error ? err.message : "Unable to load evaluation metrics")
+      })
+    api.anomalyThresholds()
+      .then((value) => {
+        if (!cancelled) setThresholds(value)
+      })
+      .catch((err) => {
+        if (!cancelled) setThresholdsError(err instanceof Error ? err.message : "Unable to load threshold tuning")
       })
     return () => {
       cancelled = true
@@ -210,6 +238,52 @@ export function MachineLearningScreen() {
             </>
           ) : (
             <div className="text-sm text-muted-foreground">Loading evaluation metrics…</div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Threshold tuning</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {thresholdsError ? (
+            <div className="rounded-md border bg-muted p-3 text-sm text-muted-foreground">{thresholdsError}</div>
+          ) : thresholds ? (
+            <>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b text-left text-xs text-muted-foreground">
+                      <th className="py-2 pr-3">Threshold</th>
+                      <th className="py-2 pr-3">False positive</th>
+                      <th className="py-2 pr-3">False negative</th>
+                      <th className="py-2 pr-3">Recall</th>
+                      <th className="py-2 pr-3">Precision</th>
+                      <th className="py-2">Accuracy</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {thresholds.thresholds.map((entry) => (
+                      <tr key={entry.threshold} className="border-b">
+                        <td className="py-2 pr-3 font-medium">{entry.threshold.toFixed(1)}</td>
+                        <td className="py-2 pr-3">{(entry.false_positive_rate * 100).toFixed(0)}%</td>
+                        <td className="py-2 pr-3">{(entry.false_negative_rate * 100).toFixed(0)}%</td>
+                        <td className="py-2 pr-3">{(entry.recall_malicious * 100).toFixed(0)}%</td>
+                        <td className="py-2 pr-3">{(entry.precision_malicious * 100).toFixed(0)}%</td>
+                        <td className="py-2">{(entry.accuracy * 100).toFixed(0)}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                A lower threshold flags more observations as anomalous (higher recall, higher false-positive rate).
+                Choose a threshold on a separate validation set, then evaluate once on untouched test data.
+              </p>
+            </>
+          ) : (
+            <div className="text-sm text-muted-foreground">Loading threshold tuning…</div>
           )}
         </CardContent>
       </Card>
