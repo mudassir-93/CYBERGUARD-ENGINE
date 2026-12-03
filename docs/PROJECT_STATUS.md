@@ -17,7 +17,7 @@ implementation roadmap. It is updated as work progresses.
 | Phase 3 | Modern dashboard (shadcn/ui) | Done | React SOC dashboard built and served; 12 screens |
 | Phase 4 | Local RAG knowledge engine | Done | RAG engine built; AI Analyst integrated |
 | Phase 5 | Discrete structures and graph analysis | Done | Graph, set, FSM, tree, logic modules built |
-| Phase 6 | Machine learning | In progress | Model status + evaluation endpoints; feature schema versioning; ML dashboard screen with metrics |
+| Phase 6 | Machine learning | In progress | Model status + evaluation + threshold tuning endpoints; feature schema versioning; ML dashboard with metrics and FPR/FNR analysis |
 | Phase 7 | Security and reliability | Not started | |
 | Phase 8 | Windows experience | Not started | |
 | Phase 9 | Release validation | Not started | |
