@@ -1,6 +1,9 @@
 import assert from "node:assert/strict"
 import { afterEach, test } from "node:test"
 import route, { handleRequest } from "./[...path].js"
+import loginEndpoint from "./auth/login.js"
+import logoutEndpoint from "./auth/logout.js"
+import sessionEndpoint from "./auth/session.js"
 
 const environmentKeys = [
   "CYBERGUARD_WEB_PASSWORD",
@@ -73,6 +76,24 @@ test("valid sessions can be checked and logged out", async () => {
   }))
   assert.deepEqual(await logout.json(), { authenticated: false })
   assert.match(logout.headers.get("set-cookie"), /Max-Age=0/)
+})
+
+test("nested Vercel auth routes return JSON through the shared handler", async () => {
+  delete process.env.CYBERGUARD_WEB_PASSWORD
+  delete process.env.CYBERGUARD_SESSION_SECRET
+
+  const endpoints = [
+    [sessionEndpoint, "https://dashboard.test/api/auth/session", "GET"],
+    [loginEndpoint, "https://dashboard.test/api/auth/login", "POST"],
+    [logoutEndpoint, "https://dashboard.test/api/auth/logout", "POST"],
+  ]
+
+  for (const [endpoint, url, method] of endpoints) {
+    const response = await endpoint.fetch(new Request(url, { method }))
+    assert.equal(response.status, 503)
+    assert.match(response.headers.get("content-type"), /application\/json/)
+    assert.match((await response.json()).error, /CYBERGUARD_WEB_PASSWORD/)
+  }
 })
 
 test("API proxy requires a session and replaces caller credentials", async () => {
