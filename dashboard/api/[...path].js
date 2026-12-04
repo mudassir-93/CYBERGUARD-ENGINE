@@ -301,6 +301,12 @@ async function proxyApiRequest(request) {
       body: hasBody ? body : undefined,
       redirect: "manual",
     })
+    const contentType = upstream.headers.get("content-type") || ""
+    if (!upstream.ok && !contentType.toLowerCase().includes("json")) {
+      return jsonResponse(upstream.status, {
+        error: `CyberGuard backend returned a non-JSON HTTP ${upstream.status} response; check backend and proxy logs.`,
+      })
+    }
     const responseHeaders = new Headers(upstream.headers)
     for (const header of ["connection", "content-encoding", "content-length", "keep-alive", "transfer-encoding"]) {
       responseHeaders.delete(header)

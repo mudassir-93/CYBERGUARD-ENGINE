@@ -164,6 +164,32 @@ test("API proxy requires a session and replaces caller credentials", async () =>
   assert.deepEqual(await response.json(), { incidents: [] })
 })
 
+test("API proxy reports non-JSON backend errors as JSON", async () => {
+  configureAuth()
+  process.env.CYBERGUARD_BACKEND_URL = "https://backend.example.test"
+  process.env.CYBERGUARD_API_TOKEN = "backend-api-token-with-at-least-32-characters"
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/pipeline")) {
+      return Response.json([{ result: [0, 900, 1] }])
+    }
+    return new Response("<html>Bad Gateway</html>", {
+      status: 502,
+      headers: { "Content-Type": "text/html" },
+    })
+  }
+
+  const cookie = await login()
+  const response = await handleRequest(new Request("https://dashboard.test/api/rag/query", {
+    method: "POST",
+    headers: { Cookie: cookie, "Content-Type": "application/json" },
+    body: JSON.stringify({ question: "How is RAG indexed?" }),
+  }))
+
+  assert.equal(response.status, 502)
+  assert.match(response.headers.get("content-type"), /application\/json/)
+  assert.match((await response.json()).error, /non-JSON HTTP 502 response/i)
+})
+
 test("auth endpoint rejects oversized declared bodies", async () => {
   configureAuth()
   const response = await handleRequest(new Request("https://dashboard.test/api/auth/login", {

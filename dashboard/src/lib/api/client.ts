@@ -201,10 +201,19 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json" },
     ...init,
   })
+  const responseText = await response.text()
   let body: unknown
   try {
-    body = await response.json()
+    body = JSON.parse(responseText)
   } catch {
+    if (!response.ok) {
+      const status = response.statusText
+        ? `${response.status} ${response.statusText}`
+        : String(response.status)
+      throw new Error(
+        `Request failed (${status}): the server returned a non-JSON response. Check backend and proxy logs.`,
+      )
+    }
     throw new Error(`Invalid JSON response (${response.status})`)
   }
   if (!response.ok) {
