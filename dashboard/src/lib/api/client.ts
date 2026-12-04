@@ -93,6 +93,14 @@ export interface LiveStatus {
   ingest_errors: number
   last_error: string | null
   started_at: string | null
+  traffic_history: LiveTrafficSample[]
+  protocols: Record<string, number>
+}
+
+export interface LiveTrafficSample {
+  timestamp: number
+  packets: number
+  bytes: number
 }
 
 export interface LiveInterface {

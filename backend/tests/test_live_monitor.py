@@ -16,6 +16,27 @@ _SCAPY_AVAILABLE = importlib.util.find_spec("scapy") is not None
 
 
 class LiveDetectionWindowTests(unittest.TestCase):
+    def test_status_reports_recent_packet_rates_without_packet_details(self):
+        with tempfile.TemporaryDirectory() as directory:
+            monitor = LiveTrafficMonitor(IncidentStore(Path(directory) / "traffic.sqlite3"))
+            observation = {
+                "source_ip": "192.168.1.10", "destination_ip": "192.168.1.20",
+                "protocol": "TCP", "destination_port": 443, "tcp_syn": True,
+                "packet_bytes": 64,
+            }
+            with patch("live_monitor.packet_observation", return_value=observation):
+                with patch("live_monitor.time.monotonic", return_value=1000.25):
+                    with patch("live_monitor.time.time", return_value=1700000000.25):
+                        monitor._on_packet(object())
+                        status = monitor.status()
+
+            self.assertEqual(len(status["traffic_history"]), 60)
+            self.assertEqual(status["traffic_history"][-1], {
+                "timestamp": 1700000000, "packets": 1, "bytes": 64,
+            })
+            self.assertEqual(status["protocols"], {"TCP": 1})
+            self.assertNotIn("source_ip", status["traffic_history"][-1])
+
     def test_port_scan_requires_distinct_tcp_syn_ports_and_cooldown(self):
         engine = DetectionWindowEngine(port_scan_threshold=3)
         events = []

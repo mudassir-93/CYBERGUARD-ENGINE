@@ -4,6 +4,7 @@ import { api, type LiveInterface, type LiveStatus } from "@/lib/api/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { LiveTrafficChart } from "./LiveTrafficChart"
 
 export function LiveMonitoringScreen() {
   const [status, setStatus] = useState<LiveStatus | null>(null)
@@ -64,10 +65,18 @@ export function LiveMonitoringScreen() {
           <CardTitle>Capture controls</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center gap-2">
-            <Select value={selected} onValueChange={setSelected} disabled={!status?.available}>
-              <SelectTrigger className="w-72">
-                <SelectValue placeholder={status?.available ? "Select interface" : "Capture unavailable"} />
+          <div className="flex flex-wrap items-center gap-2">
+            <Select value={selected} onValueChange={setSelected} disabled={!status?.available || interfaces.length === 0}>
+              <SelectTrigger className="w-full sm:w-72">
+                <SelectValue
+                  placeholder={
+                    !status?.available
+                      ? "Capture unavailable"
+                      : interfaces.length === 0
+                        ? "No capture interface"
+                        : "Select interface"
+                  }
+                />
               </SelectTrigger>
               <SelectContent>
                 {interfaces.map((item) => (
@@ -91,7 +100,9 @@ export function LiveMonitoringScreen() {
             {status?.available
               ? status.running
                 ? `Capture running on ${status.interface}`
-                : "Capture stopped"
+                : interfaces.length === 0
+                  ? "No capture interfaces are available. Check Scapy, Npcap/libpcap, and capture permissions."
+                  : "Capture stopped"
               : "Capture unavailable. Install optional capture support and check Npcap/libpcap."}
           </p>
         </CardContent>
@@ -123,6 +134,14 @@ export function LiveMonitoringScreen() {
           </CardContent>
         </Card>
       </div>
+
+      {status && (
+        <LiveTrafficChart
+          samples={status.traffic_history}
+          protocols={status.protocols}
+          running={status.running}
+        />
+      )}
 
       <p className="text-xs text-muted-foreground">
         Metadata only: addresses, protocol, ports, TCP SYN flag, and packet size. No payload storage, automatic

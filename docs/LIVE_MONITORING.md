@@ -41,7 +41,10 @@ the dashboard or API to an untrusted network.
 
 ## API
 
-- `GET /api/live/status` — capture state and counters.
+- `GET /api/live/status` — capture state, counters, and a rolling 60-second
+  `traffic_history` (one-second packet and byte counts) plus packet totals by
+  protocol. These measurements include only traffic observed by the active
+  capture session and contain no packet addresses or payloads.
 - `GET /api/live/interfaces` — interfaces visible to Scapy.
 - `POST /api/live/start` — JSON body `{"interface":"<interface name>"}`.
 - `POST /api/live/stop` — stop the active capture.
@@ -66,6 +69,11 @@ live brute-force alerts are deliberately not inferred. The existing simulated
 brute-force scenario remains simulation-only. NAT, asymmetric routing, packet
 offload, interface selection, VLAN decoding, and capture drops can affect
 what is observed. A high packet rate is not by itself proof of a DoS attack.
+
+The Live Monitoring dashboard refreshes this rolling traffic data every three
+seconds. It shows packets per second, bytes per second, and the protocol mix;
+when capture is stopped it explains that live data collection must be started.
+No sample traffic is generated for the chart.
 
 This is a development foundation, not a production network sensor or IPS.
 

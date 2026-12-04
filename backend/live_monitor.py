@@ -200,6 +200,7 @@ class LiveTrafficMonitor:
         self._packets_seen = 0
         self._detections = 0
         self._ingest_errors = 0
+        self._traffic_buckets: dict[int, dict[str, Any]] = {}
         self._last_error = None
         self._started_at = None
 
@@ -209,11 +210,40 @@ class LiveTrafficMonitor:
             sniffer_error = getattr(self._sniffer, "exception", None) if self._sniffer is not None else None
             if sniffer_error is not None and self._last_error is None:
                 self._last_error = str(sniffer_error)[:500]
+            current_second = int(time.monotonic())
+            current_timestamp = int(time.time())
+            traffic_history = []
+            protocols: dict[str, int] = defaultdict(int)
+            for second in range(current_second - 59, current_second + 1):
+                bucket = self._traffic_buckets.get(second, {})
+                for protocol, count in bucket.get("protocols", {}).items():
+                    protocols[protocol] += count
+                traffic_history.append({
+                    "timestamp": current_timestamp - (current_second - second),
+                    "packets": bucket.get("packets", 0),
+                    "bytes": bucket.get("bytes", 0),
+                })
             return {"available": importlib.util.find_spec("scapy") is not None,
                     "running": running, "interface": self._interface,
                     "packets_seen": self._packets_seen, "detections_created": self._detections,
                     "ingest_errors": self._ingest_errors, "last_error": self._last_error,
-                    "started_at": self._started_at}
+                    "started_at": self._started_at, "traffic_history": traffic_history,
+                    "protocols": dict(protocols)}
+
+    def _record_traffic(self, observation: dict[str, Any]) -> None:
+        second = int(time.monotonic())
+        cutoff = second - 59
+        self._traffic_buckets = {
+            bucket_second: bucket
+            for bucket_second, bucket in self._traffic_buckets.items()
+            if bucket_second >= cutoff
+        }
+        bucket = self._traffic_buckets.setdefault(
+            second, {"packets": 0, "bytes": 0, "protocols": defaultdict(int)}
+        )
+        bucket["packets"] += 1
+        bucket["bytes"] += observation["packet_bytes"]
+        bucket["protocols"][observation["protocol"]] += 1
 
     def start(self, interface: str) -> dict[str, Any]:
         if not isinstance(interface, str) or not interface.strip() or len(interface) > 512:
@@ -230,6 +260,7 @@ class LiveTrafficMonitor:
                 raise RuntimeError("Live monitoring is already running")
             self._engine = DetectionWindowEngine()
             self._packets_seen = self._detections = self._ingest_errors = 0
+            self._traffic_buckets.clear()
             self._last_error = None
             self._interface = interface
             self._started_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -265,6 +296,7 @@ class LiveTrafficMonitor:
                 return
             with self._lock:
                 self._packets_seen += 1
+                self._record_traffic(observation)
                 detections = self._engine.process(observation)
             for detection in detections:
                 self.store.ingest(detection)
