@@ -66,6 +66,62 @@ authentication session on non-loopback hosts. This is distinct from the local
 Python server, which is not a multi-user identity system. Do not infer remote
 deployment readiness from the presence of the hosted login UI.
 
+## Dashboard screenshots
+
+These captures show the dashboard screens running against the Instabox demo
+workspace. The incidents and evaluation data are illustrative UI examples, not
+evidence of activity in a real network. Threat-intelligence matches still need
+independent validation.
+The Settings screen is intentionally omitted because it can expose runtime
+configuration; see [runtime settings](SETTINGS.md) for its controls.
+
+<div className="cg-screenshot-grid">
+  <figure>
+    <img src="/img/screenshots/dashboard-overview.png" alt="CyberGuard overview with incident totals and API status" />
+    <figcaption>Overview: incident summary, capture status, API health, and recent incidents.</figcaption>
+  </figure>
+  <figure>
+    <img src="/img/screenshots/dashboard-topology.png" alt="CyberGuard host communication graph and fan-in/fan-out analysis" />
+    <figcaption>Network Topology: host communication edges and fan-in/fan-out analysis.</figcaption>
+  </figure>
+  <figure>
+    <img src="/img/screenshots/dashboard-simulator.png" alt="CyberGuard network simulator showing a modeled route and firewall policy" />
+    <figcaption>Network Simulator: modeled packet routing, topology, firewall policy, and event history.</figcaption>
+  </figure>
+  <figure>
+    <img src="/img/screenshots/dashboard-live-monitoring.png" alt="CyberGuard passive packet metadata capture controls and status" />
+    <figcaption>Live Monitoring: operator-controlled passive capture and metadata-only status.</figcaption>
+  </figure>
+  <figure>
+    <img src="/img/screenshots/dashboard-incidents.png" alt="CyberGuard incident list with severity, risk, and evidence actions" />
+    <figcaption>Incidents: severity, risk summaries, lifecycle state, and evidence actions.</figcaption>
+  </figure>
+  <figure>
+    <img src="/img/screenshots/dashboard-threat-intelligence.png" alt="CyberGuard local indicator catalog and explicit ThreatFox sync controls" />
+    <figcaption>Threat Intelligence: local indicator search, import, and explicit feed sync controls.</figcaption>
+  </figure>
+  <figure>
+    <img src="/img/screenshots/dashboard-machine-learning.png" alt="CyberGuard anomaly model status, evaluation dataset, and telemetry scoring" />
+    <figcaption>Machine Learning: model readiness, dataset evaluation, threshold tuning, and telemetry scoring.</figcaption>
+  </figure>
+  <figure>
+    <img src="/img/screenshots/dashboard-ai-analyst.png" alt="CyberGuard AI Analyst showing 286 indexed documentation chunks" />
+    <figcaption>AI Analyst: first-use documentation indexing, manual re-indexing, and read-only RAG queries.</figcaption>
+  </figure>
+  <figure>
+    <img src="/img/screenshots/dashboard-knowledge-base.png" alt="CyberGuard knowledge entries and incident evidence list" />
+    <figcaption>Knowledge Base: editable local reference entries and separate incident evidence.</figcaption>
+  </figure>
+  <figure>
+    <img src="/img/screenshots/dashboard-reports.png" alt="CyberGuard report summary and synthetic evaluation metrics" />
+    <figcaption>Reports: local incident analytics and explicitly labeled synthetic evaluation results.</figcaption>
+  </figure>
+  <figure>
+    <img src="/img/screenshots/dashboard-system-health.png" alt="CyberGuard local API and optional capture service health" />
+    <figcaption>System Health: local API and optional capture dependency readiness.</figcaption>
+  </figure>
+</div>
+
 ## Python application services
 
 `backend/server.py` exposes the local HTTP API and delegates use cases to the

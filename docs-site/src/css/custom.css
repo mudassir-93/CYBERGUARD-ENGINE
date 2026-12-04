@@ -350,6 +350,34 @@ body {
   color: var(--cg-muted);
 }
 
+.cg-screenshot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: 1.25rem;
+  margin: 1.5rem 0 2.5rem;
+}
+
+.cg-screenshot-grid figure {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--cg-border);
+  border-radius: 0.55rem;
+  background: var(--cg-surface);
+}
+
+.cg-screenshot-grid img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.cg-screenshot-grid figcaption {
+  padding: 0.85rem 1rem;
+  color: var(--cg-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
 @media (max-width: 768px) {
   .cg-hero {
     grid-template-columns: 1fr;
