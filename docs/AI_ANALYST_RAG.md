@@ -54,6 +54,38 @@ The RAG engine lives in `backend/rag/` and uses these OOP interfaces:
 The default knowledge source is the repository `docs/` directory. The vector
 store is a SQLite database (`rag.sqlite3`) in the data directory.
 
+## Indexing and first use
+
+A new data directory starts with an empty vector store. When the AI Analyst
+screen opens and reports zero indexed chunks, the dashboard automatically
+indexes the repository's `docs/` directory. It also provides an indexing button
+to retry a failed operation or refresh the corpus after documentation changes.
+The ingest endpoint processes `.md`, `.txt`, `.rst`, `.json`, `.yaml`, `.yml`,
+and `.csv` files recursively.
+
+The chunk count is the number of persisted text chunks, not a health check for
+Ollama. A configured RAG service can therefore report zero chunks, and a query
+still needs a working embedding model even when no documents are indexed. If
+indexing fails, the dashboard displays the server error and leaves a retry
+action available.
+
+The editable entries in the dashboard's Knowledge Base screen and persisted
+incident evidence are separate stores; the current RAG ingestion source is the
+repository `docs/` directory.
+
+Ollama must be reachable from the machine running the Python backend. For an
+Instabox deployment, the loopback address `127.0.0.1:11434` refers to the
+Instabox machine, not the computer displaying the browser. Install both models
+on the box:
+
+```sh
+ollama pull nomic-embed-text
+ollama pull llama3.2:3b
+```
+
+Installing Ollama or a model on the browser computer does not make it available
+to a remote backend.
+
 ## API
 
 The loopback-only API exposes:

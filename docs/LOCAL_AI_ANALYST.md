@@ -71,8 +71,10 @@ uses the same loopback-client restriction as the other API endpoints.
 - IOC matches and starter heuristics do not prove compromise.
 - The model is not allowed to perform shell commands, network actions, blocking,
   firewall changes, or incident status updates.
-- The model runs on the user's machine. Local inference quality and speed depend
-  on the selected model and available hardware.
+- The model runs on the machine hosting the Python backend. When the dashboard
+  is remote, loopback Ollama settings refer to that backend host, not the
+  computer displaying the browser. Local inference quality and speed depend on
+  the selected model and available hardware.
 - Do not expose the unauthenticated CyberGuard API beyond loopback. The analyst
   endpoint is not a substitute for authentication or multi-user authorization.
 

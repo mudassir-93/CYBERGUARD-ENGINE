@@ -1,5 +1,5 @@
-﻿import { useEffect, useState } from "react"
-import { Bot, BookOpen, Database } from "lucide-react"
+import { useCallback, useEffect, useState } from "react"
+import { Bot, BookOpen, Database, RefreshCw } from "lucide-react"
 import { api } from "@/lib/api/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -17,11 +17,56 @@ export function AiAnalystScreen() {
   const [evidenceSufficient, setEvidenceSufficient] = useState<boolean | null>(null)
   const [ragModel, setRagModel] = useState<string | null>(null)
   const [ragStatus, setRagStatus] = useState<{ configured: boolean; chunks: number } | null>(null)
+  const [indexing, setIndexing] = useState(false)
+  const [indexError, setIndexError] = useState<string | null>(null)
+  const [indexMessage, setIndexMessage] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
-  useEffect(() => {
-    api.ragStatus().then(setRagStatus).catch(() => setRagStatus({ configured: false, chunks: 0 }))
+  const indexDocuments = useCallback(async (isCurrent: () => boolean = () => true) => {
+    if (isCurrent()) {
+      setIndexing(true)
+      setIndexError(null)
+      setIndexMessage(null)
+    }
+    try {
+      const result = await api.ragIngest()
+      if (isCurrent()) {
+        setRagStatus({ configured: true, chunks: result.chunks_total })
+        setIndexMessage(
+          `Indexed ${result.documents_indexed} documentation files (${result.chunks_total} chunks).`,
+        )
+      }
+    } catch (err) {
+      if (isCurrent()) {
+        setIndexError(err instanceof Error ? err.message : "Unable to index documentation")
+      }
+    } finally {
+      if (isCurrent()) setIndexing(false)
+    }
   }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    async function loadRagStatus() {
+      try {
+        const status = await api.ragStatus()
+        if (cancelled) return
+        setRagStatus(status)
+        if (status.configured && status.chunks === 0) {
+          await indexDocuments(() => !cancelled)
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setRagStatus(null)
+          setIndexError(err instanceof Error ? err.message : "Unable to load RAG status")
+        }
+      }
+    }
+    void loadRagStatus()
+    return () => {
+      cancelled = true
+    }
+  }, [indexDocuments])
 
   async function explain() {
     if (!incidentId.trim()) {
@@ -76,20 +121,44 @@ export function AiAnalystScreen() {
           <CardTitle className="flex items-center gap-2">
             <BookOpen className="h-4 w-4" /> Knowledge base query
           </CardTitle>
-          <Badge variant={ragStatus?.configured ? "success" : "warning"}>
-            {ragStatus?.configured ? `${ragStatus.chunks} chunks indexed` : "Not indexed"}
+          <Badge variant={ragStatus?.configured && ragStatus.chunks > 0 ? "success" : "warning"}>
+            {indexing
+              ? "Indexing documentation…"
+              : ragStatus === null
+                ? "Index status unavailable"
+                : ragStatus.configured && ragStatus.chunks > 0
+                  ? `${ragStatus.chunks} chunks indexed`
+                  : "Not indexed"}
           </Badge>
         </CardHeader>
         <CardContent className="space-y-3">
+          {indexError && (
+            <div role="alert" className="rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive">
+              {indexError}
+            </div>
+          )}
+          {indexMessage && <p role="status" className="text-sm text-muted-foreground">{indexMessage}</p>}
           <Textarea
             placeholder="Ask about detection rules, configuration, or security procedures…"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             rows={3}
           />
-          <Button onClick={ask}>
-            <Database className="h-4 w-4" /> Ask the knowledge base
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={ask}>
+              <Database className="h-4 w-4" /> Ask the knowledge base
+            </Button>
+            {ragStatus?.configured && (
+              <Button variant="outline" onClick={() => void indexDocuments()} disabled={indexing}>
+                <RefreshCw className={`h-4 w-4${indexing ? " animate-spin" : ""}`} />
+                {indexing ? "Indexing documentation…" : ragStatus.chunks > 0 ? "Re-index documentation" : "Index documentation"}
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            The first visit indexes the repository&apos;s <code>docs/</code> folder. Ollama must run on the same host as
+            the backend; a remote Instabox server cannot use Ollama running only on your computer.
+          </p>
           {answer && (
             <div className="space-y-2">
               <pre className="whitespace-pre-wrap rounded-md bg-muted p-3 text-sm">{answer}</pre>
