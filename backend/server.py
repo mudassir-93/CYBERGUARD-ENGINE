@@ -6,7 +6,12 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from application import MAX_ANOMALY_DATASET_BYTES, CyberGuardApplication, create_application
+from application import (
+    MAX_ANOMALY_DATASET_BYTES,
+    MAX_RAG_DOCUMENT_BYTES,
+    CyberGuardApplication,
+    create_application,
+)
 from threatfox_feed import ThreatFoxError
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -292,6 +297,33 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
                 return self._json(400, {"error": str(error)})
             except RuntimeError as error:
                 return self._json(503, {"error": str(error)})
+            except Exception as error:
+                self.log_error("RAG query failed (%s)", type(error).__name__)
+                return self._json(500, {"error": "RAG query failed; check backend logs"})
+        if path == "/api/rag/documents":
+            try:
+                raw_length = self.headers.get("Content-Length", "")
+                if not raw_length.isdigit() or int(raw_length) < 1:
+                    raise ValueError("document request body must not be empty")
+                if int(raw_length) > MAX_RAG_DOCUMENT_BYTES:
+                    return self._json(413, {"error": "document must be 200 KB or smaller"})
+                if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "text/plain":
+                    raise ValueError("Content-Type must be text/plain")
+                content = self.rfile.read(int(raw_length))
+                if len(content) != int(raw_length):
+                    raise ValueError("document ended before Content-Length bytes were received")
+                filename = unquote(self.headers.get("X-Document-Name", ""))
+                return self._json(
+                    201,
+                    self.application.upload_rag_document(filename, content),
+                )
+            except ValueError as error:
+                return self._json(400, {"error": str(error)})
+            except RuntimeError as error:
+                return self._json(503, {"error": str(error)})
+            except Exception as error:
+                self.log_error("RAG document upload failed (%s)", type(error).__name__)
+                return self._json(500, {"error": "RAG document upload failed; check backend logs"})
         if path == "/api/rag/ingest":
             try:
                 payload = self._body()
@@ -303,6 +335,9 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
                 return self._json(400, {"error": str(error)})
             except RuntimeError as error:
                 return self._json(503, {"error": str(error)})
+            except Exception as error:
+                self.log_error("RAG document ingestion failed (%s)", type(error).__name__)
+                return self._json(500, {"error": "RAG document ingestion failed; check backend logs"})
         if path == "/api/analyst/explain":
             try:
                 incident_id = self._body().get("incident_id")

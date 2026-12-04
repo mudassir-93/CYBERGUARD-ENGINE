@@ -32,11 +32,13 @@ from simulation_bridge import SimulationBridge
 from network_simulator import NetworkSimulator
 from threat_intel import ThreatIntelStore
 from rag.factory import build_rag_services
+from rag.loaders import TEXT_DOCUMENT_EXTENSIONS
 from graph.graph_service import GraphAnalysisService
 from knowledge_base import KnowledgeBaseStore
 
 MAX_ANOMALY_DATASET_BYTES = 5 * 1024 * 1024
 MAX_ANOMALY_DATASETS = 25
+MAX_RAG_DOCUMENT_BYTES = 200_000
 DEMO_DATASET_PATH = Path(__file__).resolve().parent.parent / "examples" / "synthetic-flow-demo.csv"
 
 
@@ -83,6 +85,8 @@ class CyberGuardApplication:
         )
         self._anomaly_dataset_directory = self.incidents.database_path.parent / "ml_datasets"
         self._anomaly_dataset_lock = threading.Lock()
+        self._rag_upload_directory = self.incidents.database_path.parent / "rag_uploads"
+        self._rag_upload_lock = threading.Lock()
         self._rag = None
         self._graph_service = GraphAnalysisService()
 
@@ -319,6 +323,64 @@ class CyberGuardApplication:
         if self._rag is None:
             raise RuntimeError("RAG knowledge engine is not configured")
         return self._rag["ingestion"].ingest(identifiers)
+
+    def upload_rag_document(self, filename: str, content: bytes) -> dict[str, Any]:
+        """Store and index one bounded, UTF-8 text document for RAG."""
+        if self._rag is None:
+            raise RuntimeError("RAG knowledge engine is not configured")
+        if (
+            not isinstance(filename, str)
+            or not filename
+            or len(filename) > 255
+            or "/" in filename
+            or "\\" in filename
+            or "\x00" in filename
+        ):
+            raise ValueError("filename must be a supported document name without path separators")
+
+        extension = Path(filename).suffix.lower()
+        if extension not in TEXT_DOCUMENT_EXTENSIONS:
+            supported = ", ".join(sorted(TEXT_DOCUMENT_EXTENSIONS))
+            raise ValueError(f"document type is not supported; use one of: {supported}")
+        if not isinstance(content, bytes) or not content:
+            raise ValueError("document must not be empty")
+        if len(content) > MAX_RAG_DOCUMENT_BYTES:
+            raise ValueError("document must be 200 KB or smaller")
+        try:
+            text = content.decode("utf-8-sig")
+        except UnicodeDecodeError as error:
+            raise ValueError("document must be valid UTF-8 text") from error
+        if not text.strip() or "\x00" in text:
+            raise ValueError("document must contain plain text")
+
+        safe_stem = re.sub(r"[^A-Za-z0-9._-]", "-", Path(filename).stem).strip(".-_")[:64]
+        if not safe_stem:
+            safe_stem = "document"
+        safe_name = f"{safe_stem}{extension}"
+        normalized_content = text.encode("utf-8")
+        document_id = hashlib.sha256(normalized_content).hexdigest()
+        identifier = f"{document_id}/{safe_name}"
+        directory = self._rag_upload_directory / document_id
+        destination = directory / safe_name
+
+        with self._rag_upload_lock:
+            directory.mkdir(parents=True, exist_ok=True)
+            temporary_path: Path | None = None
+            try:
+                with tempfile.NamedTemporaryFile(dir=directory, suffix=extension, delete=False) as handle:
+                    temporary_path = Path(handle.name)
+                    handle.write(normalized_content)
+                temporary_path.replace(destination)
+            finally:
+                if temporary_path is not None:
+                    temporary_path.unlink(missing_ok=True)
+
+        result = self._rag["upload_ingestion"].ingest([identifier])
+        return {
+            "document": {"id": identifier, "name": safe_name},
+            "documents_indexed": result["documents_indexed"],
+            "chunks_total": result["chunks_total"],
+        }
 
     def graph_analyze(self) -> dict[str, Any]:
         """Analyze all incidents with graph and discrete structures."""

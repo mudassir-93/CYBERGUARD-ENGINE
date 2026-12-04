@@ -40,10 +40,19 @@ def build_rag_services(
     vector = StoreVectorRetriever(store)
     keyword = StoreKeywordRetriever(store)
     hybrid = HybridRetriever(vector, keyword)
+    normalizer = DocumentNormalizer()
+    chunker = DocumentChunker()
     ingestion = KnowledgeIngestionService(
         source=DirectoryKnowledgeSource(knowledge_root or default_knowledge_root()),
-        normalizer=DocumentNormalizer(),
-        chunker=DocumentChunker(),
+        normalizer=normalizer,
+        chunker=chunker,
+        embeddings=embeddings,
+        store=store,
+    )
+    upload_ingestion = KnowledgeIngestionService(
+        source=DirectoryKnowledgeSource(base / "rag_uploads"),
+        normalizer=normalizer,
+        chunker=chunker,
         embeddings=embeddings,
         store=store,
     )
@@ -58,4 +67,9 @@ def build_rag_services(
         llm=llm,
         validator=GroundedAnswerValidator(),
     )
-    return {"store": store, "ingestion": ingestion, "query": query}
+    return {
+        "store": store,
+        "ingestion": ingestion,
+        "upload_ingestion": upload_ingestion,
+        "query": query,
+    }

@@ -52,6 +52,14 @@ class IncidentApiTests(unittest.TestCase):
         with urlopen(request, timeout=3) as response:
             return response.status, json.loads(response.read().decode("utf-8"))
 
+    def request_rag_document(self, filename, content):
+        request = Request(self.base + "/api/rag/documents", data=content, method="POST", headers={
+            "Content-Type": "text/plain; charset=utf-8",
+            "X-Document-Name": quote(filename, safe=""),
+        })
+        with urlopen(request, timeout=3) as response:
+            return response.status, json.loads(response.read().decode("utf-8"))
+
     def test_health_endpoint(self):
         status, body = self.request_json("/api/health")
         self.assertEqual(status, 200)
@@ -555,6 +563,61 @@ class IncidentApiTests(unittest.TestCase):
         self.assertIn("citations", body)
         self.assertTrue(body["evidence_sufficient"])
         query.query.assert_called_once()
+
+    def test_rag_query_returns_json_for_unexpected_server_errors(self):
+        from unittest.mock import Mock
+        query = Mock()
+        query.query.side_effect = OSError("test transport failure")
+        self.application._rag = {"query": query, "store": Mock(), "ingestion": Mock()}
+
+        with self.assertRaises(HTTPError) as caught:
+            self.request_json("/api/rag/query", "POST", {"question": "How is RAG indexed?"})
+
+        self.assertEqual(caught.exception.code, 500)
+        body = json.loads(caught.exception.read().decode("utf-8"))
+        self.assertEqual(body["error"], "RAG query failed; check backend logs")
+
+    def test_rag_document_upload_persists_and_indexes_text(self):
+        from unittest.mock import Mock
+        self.application._rag["upload_ingestion"].embeddings.embed = Mock(return_value=[1.0, 0.0])
+        content = b"CyberGuard RAG upload integration test."
+
+        status, body = self.request_rag_document("network notes.md", content)
+
+        self.assertEqual(status, 201)
+        self.assertEqual(body["document"]["name"], "network-notes.md")
+        self.assertEqual(body["documents_indexed"], 1)
+        self.assertEqual(body["chunks_total"], 1)
+        chunk = self.application._rag["store"].all_chunks()[0]
+        self.assertIn("RAG upload integration test", chunk.content)
+        self.assertTrue(chunk.source.endswith("/network-notes.md"))
+        stored_path = Path(self.temp.name) / "rag_uploads" / body["document"]["id"]
+        self.assertEqual(stored_path.read_bytes(), content)
+
+    def test_rag_document_upload_rejects_unsafe_names_and_binary_content(self):
+        for filename, content in (
+            ("../outside.md", b"text"),
+            ("notes.pdf", b"text"),
+            ("notes.md", b"\xff\xfe"),
+        ):
+            with self.subTest(filename=filename):
+                with self.assertRaises(HTTPError) as caught:
+                    self.request_rag_document(filename, content)
+                self.assertEqual(caught.exception.code, 400)
+
+    def test_rag_document_upload_rejects_oversized_content(self):
+        request = Request(
+            self.base + "/api/rag/documents",
+            data=b"x" * (api_server.MAX_RAG_DOCUMENT_BYTES + 1),
+            method="POST",
+            headers={
+                "Content-Type": "text/plain",
+                "X-Document-Name": quote("large.md", safe=""),
+            },
+        )
+        with self.assertRaises(HTTPError) as caught:
+            urlopen(request, timeout=3)
+        self.assertEqual(caught.exception.code, 413)
 
     def test_graph_analyze_returns_structured_analysis(self):
         status, body = self.request_json("/api/graph/analyze")

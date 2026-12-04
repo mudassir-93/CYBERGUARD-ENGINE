@@ -9,6 +9,8 @@ from typing import Any
 
 from .models import Document
 
+TEXT_DOCUMENT_EXTENSIONS = frozenset({".md", ".txt", ".rst", ".json", ".yaml", ".yml", ".csv"})
+
 
 class KnowledgeSource(ABC):
     """A source of documents that can be enumerated and read."""
@@ -25,8 +27,6 @@ class KnowledgeSource(ABC):
 class DirectoryKnowledgeSource(KnowledgeSource):
     """Reads text documents from a local directory tree."""
 
-    _TEXT_EXTENSIONS = frozenset({".md", ".txt", ".rst", ".json", ".yaml", ".yml", ".csv"})
-
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root)
 
@@ -36,7 +36,7 @@ class DirectoryKnowledgeSource(KnowledgeSource):
         return sorted(
             str(path.relative_to(self.root))
             for path in self.root.rglob("*")
-            if path.is_file() and path.suffix.lower() in self._TEXT_EXTENSIONS
+            if path.is_file() and path.suffix.lower() in TEXT_DOCUMENT_EXTENSIONS
         )
 
     def read_document(self, identifier: str) -> str:
