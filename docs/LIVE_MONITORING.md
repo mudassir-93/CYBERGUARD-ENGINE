@@ -33,7 +33,16 @@ continues to work and the live-monitoring API reports the reason.
 Run `python backend/server.py`, open `http://127.0.0.1:8000`, select a
 network interface in **Live network monitoring**, and choose **Start capture**.
 Only one capture session can run in this local process. Stop it from the same
-panel.
+panel. Repeating Start on the active interface is idempotent; selecting a
+different interface while capture is active is rejected. If Scapy's sniffer
+thread fails, status reports capture as stopped and exposes the error instead
+of presenting a false running state.
+
+The Live Monitoring screen also embeds the interactive **Network Simulator**
+for demonstrations. Its synthetic route events and event stream are separate
+from real capture counters and the live traffic chart; simulated packets are
+never presented as captured network traffic. The standalone Network Simulator
+screen remains available too.
 
 The API is local and unauthenticated. Live capture start/stop controls also
 reject non-loopback clients. Keep the server bound to loopback; do not expose

@@ -16,6 +16,22 @@ _SCAPY_AVAILABLE = importlib.util.find_spec("scapy") is not None
 
 
 class LiveDetectionWindowTests(unittest.TestCase):
+    def test_status_marks_sniffer_exception_as_stopped(self):
+        with tempfile.TemporaryDirectory() as directory:
+            monitor = LiveTrafficMonitor(IncidentStore(Path(directory) / "traffic.sqlite3"))
+
+            class FailedSniffer:
+                running = True
+                exception = RuntimeError("winpcap is not installed")
+
+            monitor._sniffer = FailedSniffer()
+            monitor._interface = "test0"
+
+            status = monitor.status()
+
+            self.assertFalse(status["running"])
+            self.assertEqual(status["last_error"], "winpcap is not installed")
+
     def test_status_reports_recent_packet_rates_without_packet_details(self):
         with tempfile.TemporaryDirectory() as directory:
             monitor = LiveTrafficMonitor(IncidentStore(Path(directory) / "traffic.sqlite3"))
@@ -142,10 +158,21 @@ class LivePacketAdapterTests(unittest.TestCase):
             store = IncidentStore(Path(directory) / "live.sqlite3")
             monitor = LiveTrafficMonitor(store)
             with patch("scapy.all.AsyncSniffer", FakeSniffer), patch(
-                "live_monitor.list_capture_interfaces", return_value=[{"name": "test0", "description": "Test"}]
+                "live_monitor.list_capture_interfaces",
+                return_value=[
+                    {"name": "test0", "description": "Test"},
+                    {"name": "test1", "description": "Test"},
+                ],
             ):
                 started = monitor.start("test0")
                 self.assertTrue(started["running"])
+                sniffer = FakeSniffer.instance
+                started_again = monitor.start("test0")
+                self.assertTrue(started_again["running"])
+                self.assertIs(FakeSniffer.instance, sniffer)
+                with self.assertRaisesRegex(RuntimeError, "already running on test0"):
+                    monitor.start("test1")
+                self.assertIs(FakeSniffer.instance, sniffer)
                 for destination in ("10.0.0.2", "10.0.0.3", "10.0.0.4"):
                     FakeSniffer.instance.callback(
                         IP(src="10.0.0.20", dst=destination) / TCP(dport=445, flags="S")

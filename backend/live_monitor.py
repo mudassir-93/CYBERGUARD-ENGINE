@@ -206,10 +206,14 @@ class LiveTrafficMonitor:
 
     def status(self) -> dict[str, Any]:
         with self._lock:
-            running = bool(self._sniffer is not None and getattr(self._sniffer, "running", False))
             sniffer_error = getattr(self._sniffer, "exception", None) if self._sniffer is not None else None
-            if sniffer_error is not None and self._last_error is None:
+            if sniffer_error is not None:
                 self._last_error = str(sniffer_error)[:500]
+            running = bool(
+                self._sniffer is not None
+                and getattr(self._sniffer, "running", False)
+                and sniffer_error is None
+            )
             current_second = int(time.monotonic())
             current_timestamp = int(time.time())
             traffic_history = []
@@ -257,7 +261,12 @@ class LiveTrafficMonitor:
             raise ValueError("Selected network interface is not available")
         with self._lock:
             if self._sniffer is not None and getattr(self._sniffer, "running", False):
-                raise RuntimeError("Live monitoring is already running")
+                if getattr(self._sniffer, "exception", None) is None:
+                    if self._interface == interface:
+                        return self.status()
+                    raise RuntimeError(
+                        f"Live monitoring is already running on {self._interface}"
+                    )
             self._engine = DetectionWindowEngine()
             self._packets_seen = self._detections = self._ingest_errors = 0
             self._traffic_buckets.clear()

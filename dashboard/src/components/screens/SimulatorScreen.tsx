@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
-export function SimulatorScreen() {
+export function SimulatorScreen(props?: { embedded?: boolean }) {
+  const embedded = props?.embedded ?? false
   const [topology, setTopology] = useState<SimulatorTopology | null>(null)
   const [source, setSource] = useState("")
   const [destination, setDestination] = useState("")
@@ -64,9 +65,14 @@ export function SimulatorScreen() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Network Simulator</h1>
+        {embedded ? (
+          <h2 className="text-xl font-bold">Network simulation</h2>
+        ) : (
+          <h1 className="text-2xl font-bold">Network Simulator</h1>
+        )}
         <p className="text-sm text-muted-foreground">
-          Routes simulated packets over the minimum-hop path in the backend topology. Link latency is descriptive only; no real network traffic is sent.
+          Routes synthetic packets over the minimum-hop path in the backend topology. Link latency is descriptive only;
+          no real network traffic is sent, and simulation events are kept separate from live capture telemetry.
         </p>
       </div>
 
