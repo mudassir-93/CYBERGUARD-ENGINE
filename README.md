@@ -10,6 +10,8 @@ CyberGuard Engine is an educational, local-first network-security workspace buil
 
 This project is intended for learning, demonstration, and academic review. The simulator does not send real traffic. Optional live monitoring passively reads IPv4/IPv6 packet metadata from a selected interface; it does not modify or block traffic. The standard local dashboard server is loopback-only. A separate hosted deployment layout is available for a Vercel dashboard and a persistent Python backend; see [Hosted deployment](#hosted-deployment).
 
+The project also includes a Docusaurus documentation website covering setup, architecture, features, workflows, implementation details, OOP, and discrete structures. The [dashboard feature guide](https://3000-agrd6whl6nvvyetbvc62mbbbve.instabox.tech/docs/feature-guide) includes a gallery of real dashboard screenshots. This preview is hosted on Instabox Free and may be temporarily unavailable while its machine is paused; the source and local build instructions are in [`docs-site/`](docs-site/).
+
 ## Overview
 
 The local application is composed of these components:
@@ -20,6 +22,7 @@ The local application is composed of these components:
 - A one-command Windows verification script for the native build, C++/Python tests, dashboard syntax, and simulator-to-SQLite integration
 - An object-oriented Python application layer that composes repositories, monitoring, simulation, and anomaly-analysis services
 - An optional Python packet sensor for passive IPv4 metadata capture
+- A local, read-only AI Analyst that retrieves documentation evidence and returns answers with citations
 
 The browser dashboard is served by a local Python API. It can display persisted incidents, invoke the native C++ simulator through a structured local process bridge, and optionally capture passive packet metadata from a selected local interface.
 
@@ -35,6 +38,7 @@ The browser dashboard is served by a local Python API. It can display persisted 
 - Generates local-only normal, port-scan, brute-force, DoS-like, and internal host-sweep scenarios
 - Detects port scans, repeated failed connections, high-volume traffic, and unusual internal host fan-out
 - Optionally captures live IPv4 packet metadata and correlates conservative rolling-window detections into incidents
+- Answers knowledge-base questions using retrieved documentation, local Ollama embeddings, and source citations
 - Provides automated C++ tests for the implemented core logic
 
 ## Current project status
@@ -52,6 +56,7 @@ Completed foundations include:
 - Leakage-aware, capture/session-grouped evaluation with precision, recall, F1, false-positive/negative rates, confusion matrix, and latency report
 - Manual dashboard anomaly scoring through a loopback-only API endpoint
 - Optional local Ollama incident explanations through the guided CLI and loopback-only API
+- Local RAG-powered AI Analyst with citation-backed answers, first-use indexing, and manual re-indexing of the repository documentation
 - Loopback-only enforcement for local API reads and writes, with bearer-token enforcement for hosted non-loopback API access
 
 Not implemented yet:
@@ -98,6 +103,7 @@ web/               Legacy static assets kept for reference; not the main route
 build/             Generated build output
 CMakeLists.txt     CMake project configuration
 docs/              Project documentation and design notes
+docs-site/         Docusaurus site that renders the canonical docs/ content
 README.md          Project overview and usage guide
 ```
 
@@ -305,9 +311,9 @@ This is the project’s core implementation layer.
 
 ## Verification
 
-PR #11 (portable Windows evaluation ZIP) is merged into `master` at `03a143cb39c0962af4122d9b9ea94b90ca456f46`. Its Ubuntu and Windows CI passed in run [46591889954](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591889954), which also built and uploaded the 147 KB `CyberGuard-Windows-Portable` artifact. Post-merge `master` CI is pending.
+PR #11 (portable Windows evaluation ZIP) is merged into `master` at `03a143cb39c0962af4122d9b9ea94b90ca456f46`. Its Ubuntu and Windows CI passed in run [46591889954](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591889954), which also built and uploaded the 147 KB `CyberGuard-Windows-Portable` artifact. The latest `master` CI run, on commit `ef34b57` on 2026-12-03, also passed on both Ubuntu and Windows in [run 47067937187](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/47067937187).
 
-| Check | Verified master baseline |
+| Check | Latest `master` CI |
 | --- | --- |
 | Windows CI job | Passed |
 | Ubuntu CI job | Passed |
@@ -322,12 +328,26 @@ Physical packet capture still requires host-specific Npcap/libpcap, a supported 
 
 ## Screenshots
 
-Real screenshots will be added after local Windows UI validation. Placeholder images have been removed so the README does not present mock images as product evidence.
+The [dashboard feature guide](https://3000-agrd6whl6nvvyetbvc62mbbbve.instabox.tech/docs/feature-guide) contains an 11-image gallery of captured dashboard screens. The screenshots are also versioned in [`docs-site/static/img/screenshots/`](docs-site/static/img/screenshots/).
 
 ## Project documentation
 
+The Docusaurus site renders the canonical Markdown from `docs/`, so the website and repository documentation stay in sync. To run it locally:
+
+```powershell
+Set-Location .\docs-site
+npm ci
+npm start
+```
+
+Build the static site with `npm run build` from `docs-site/`. Building or serving these docs does not require the Python API.
+
 For deeper technical details, use the docs folder:
 
+- [Docusaurus documentation website](https://3000-agrd6whl6nvvyetbvc62mbbbve.instabox.tech/docs/feature-guide)
+- [docs/feature-guide.md](docs/feature-guide.md)
+- [docs/AI_ANALYST_RAG.md](docs/AI_ANALYST_RAG.md)
+- [docs/LOCAL_AI_ANALYST.md](docs/LOCAL_AI_ANALYST.md)
 - [docs/WINDOWS_SETUP.md](docs/WINDOWS_SETUP.md)
 - [docs/ML_EVALUATION.md](docs/ML_EVALUATION.md)
 - [examples/synthetic-flow-demo.csv](examples/synthetic-flow-demo.csv)
@@ -385,6 +405,12 @@ The application uses object-oriented components across the native and service la
 ## Optional local AI incident analyst
 
 CyberGuard can explain a persisted incident using a local Ollama model without a cloud API key. Install Ollama and pull a model (default: `llama3.2:3b`), then use `python backend/cli.py explain CG-INCIDENTID` or the interactive menu's option 7. The loopback-only API also exposes `POST /api/analyst/explain`. This feature is advisory only: it cannot change incident state, run commands, or block traffic. See [docs/LOCAL_AI_ANALYST.md](docs/LOCAL_AI_ANALYST.md) for setup, configuration, and limitations.
+
+## AI Analyst knowledge base
+
+The dashboard's AI Analyst answers questions from retrieved repository documentation and cites its sources. Its RAG index is stored in SQLite; opening the screen automatically indexes `docs/` when the index is empty, and a manual action can retry indexing or refresh it after documentation changes. The analyst is read-only and cannot change incidents, run commands, or perform response actions.
+
+The backend uses local Ollama models for both embeddings and answer generation. Pull the default models with `ollama pull nomic-embed-text` and `ollama pull llama3.2:3b`. Ollama must run on the machine hosting the Python backend; a remote dashboard's browser computer is not the backend host. See [docs/AI_ANALYST_RAG.md](docs/AI_ANALYST_RAG.md) for indexing, configuration, and API details.
 
 ## Runtime settings
 
