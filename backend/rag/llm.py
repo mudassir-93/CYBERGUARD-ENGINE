@@ -36,7 +36,7 @@ class OllamaLLMProvider(LLMProvider):
             "CYBERGUARD_OLLAMA_MODEL", "llama3.2:3b"
         )
         self.timeout = timeout if timeout is not None else float(
-            os.environ.get("CYBERGUARD_OLLAMA_TIMEOUT", "45")
+            os.environ.get("CYBERGUARD_OLLAMA_TIMEOUT", "180")
         )
         self._opener = opener
         parsed = urlsplit(self.base_url)
@@ -55,6 +55,7 @@ class OllamaLLMProvider(LLMProvider):
         payload = {
             "model": self.model,
             "stream": False,
+            "keep_alive": "30m",
             "options": {"temperature": 0.2},
             "messages": [
                 {"role": "system", "content": system},

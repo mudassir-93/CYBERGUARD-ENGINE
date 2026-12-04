@@ -31,7 +31,10 @@ standard library to call the local HTTP API.
 | `CYBERGUARD_OLLAMA_URL` | `http://127.0.0.1:11434` | Local Ollama HTTP endpoint |
 | `CYBERGUARD_OLLAMA_MODEL` | `llama3.2:3b` | Chat model for answers |
 | `CYBERGUARD_OLLAMA_EMBED_MODEL` | `nomic-embed-text` | Embedding model for retrieval |
-| `CYBERGUARD_OLLAMA_TIMEOUT` | `45` | Request timeout in seconds |
+| `CYBERGUARD_OLLAMA_TIMEOUT` | `180` | Ollama request timeout in seconds |
+
+RAG requests keep the chat and embedding models loaded for up to 30 minutes
+after use to avoid cold-start delays on the next question.
 
 The endpoint must use HTTP on a loopback host. Non-loopback URLs are rejected.
 

@@ -26,7 +26,7 @@ Optional environment variables:
 | --- | --- | --- |
 | `CYBERGUARD_OLLAMA_URL` | `http://127.0.0.1:11434` | Local Ollama HTTP endpoint |
 | `CYBERGUARD_OLLAMA_MODEL` | `llama3.2:3b` | Installed Ollama model tag |
-| `CYBERGUARD_OLLAMA_TIMEOUT` | `45` | Request timeout in seconds (1–180) |
+| `CYBERGUARD_OLLAMA_TIMEOUT` | `180` | Request timeout in seconds (1–180) |
 
 The endpoint must use HTTP on a loopback host (127.0.0.1, ::1, or localhost).
 Non-loopback URLs are rejected to prevent incident evidence being sent to a

@@ -36,7 +36,7 @@ class OllamaEmbeddingProvider(EmbeddingProvider):
             "CYBERGUARD_OLLAMA_EMBED_MODEL", "nomic-embed-text"
         )
         self.timeout = timeout if timeout is not None else float(
-            os.environ.get("CYBERGUARD_OLLAMA_TIMEOUT", "45")
+            os.environ.get("CYBERGUARD_OLLAMA_TIMEOUT", "180")
         )
         self._opener = opener
         parsed = urlsplit(self.base_url)
@@ -54,7 +54,7 @@ class OllamaEmbeddingProvider(EmbeddingProvider):
     def embed(self, text: str) -> list[float]:
         if not isinstance(text, str) or not text.strip():
             raise ValueError("Embedding text must be non-empty")
-        payload = {"model": self.model, "prompt": text[:8000]}
+        payload = {"model": self.model, "prompt": text[:8000], "keep_alive": "30m"}
         request = Request(
             self.base_url + "/api/embeddings",
             data=json.dumps(payload).encode("utf-8"),

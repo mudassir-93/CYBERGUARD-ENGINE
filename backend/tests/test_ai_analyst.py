@@ -65,6 +65,8 @@ class OllamaAnalystTests(unittest.TestCase):
         payload = json.loads(request.data.decode("utf-8"))
         self.assertEqual(request.full_url, "http://127.0.0.1:11434/api/chat")
         self.assertFalse(payload["stream"])
+        self.assertEqual(payload["keep_alive"], "30m")
+        self.assertEqual(opener.call_args.kwargs["timeout"], 180)
         self.assertIn("untrusted data", payload["messages"][0]["content"])
         user_content = payload["messages"][1]["content"]
         self.assertIn("CG-123", user_content)

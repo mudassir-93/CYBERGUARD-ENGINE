@@ -1,3 +1,4 @@
+import json
 import sys
 import tempfile
 import unittest
@@ -7,6 +8,8 @@ from unittest.mock import Mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from rag.chunker import DocumentChunker
 from rag.context import CitationBuilder, ContextAssembler
+from rag.embeddings import OllamaEmbeddingProvider
+from rag.llm import OllamaLLMProvider
 from rag.loaders import DirectoryKnowledgeSource, DocumentNormalizer
 from rag.models import Chunk, Document
 from rag.retrievers import HybridRetriever, StoreKeywordRetriever, StoreVectorRetriever
@@ -17,6 +20,40 @@ from rag.vector_store import VectorStore, cosine_similarity
 
 def make_document(text: str, source: str = "doc.md") -> Document:
     return DocumentNormalizer().normalize(source, source, text)
+
+
+class OllamaProviderTests(unittest.TestCase):
+    def test_chat_keeps_model_warm_and_allows_slow_responses(self):
+        response = Mock()
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        response.read.return_value = json.dumps(
+            {"message": {"content": "Grounded answer"}}
+        ).encode("utf-8")
+        opener = Mock(return_value=response)
+
+        provider = OllamaLLMProvider(opener=opener)
+        self.assertEqual(provider.complete("system", "question"), "Grounded answer")
+
+        request = opener.call_args.args[0]
+        payload = json.loads(request.data.decode("utf-8"))
+        self.assertEqual(payload["keep_alive"], "30m")
+        self.assertEqual(opener.call_args.kwargs["timeout"], 180)
+
+    def test_embeddings_keep_model_warm_and_allow_slow_responses(self):
+        response = Mock()
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        response.read.return_value = json.dumps({"embedding": [1.0, 0.0]}).encode("utf-8")
+        opener = Mock(return_value=response)
+
+        provider = OllamaEmbeddingProvider(opener=opener)
+        self.assertEqual(provider.embed("question"), [1.0, 0.0])
+
+        request = opener.call_args.args[0]
+        payload = json.loads(request.data.decode("utf-8"))
+        self.assertEqual(payload["keep_alive"], "30m")
+        self.assertEqual(opener.call_args.kwargs["timeout"], 180)
 
 
 class ChunkerTests(unittest.TestCase):
