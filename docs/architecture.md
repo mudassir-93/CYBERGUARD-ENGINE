@@ -1,33 +1,42 @@
 # CyberGuard Architecture
 
-CyberGuard is a C++20 educational simulation. The native application models
-packets and devices in memory; it does not open sockets or send network traffic.
-Live capture is a separate optional Python component, not part of the C++ simulator.
-The browser console is a separate JavaScript simulation and does not call the
-C++ library. The optional Python live sensor uses Scapy to passively observe IPv4
-packet metadata from one selected interface and sends heuristic detections to
-the same SQLite incident store.
+CyberGuard has three distinct application layers: a C++20 in-memory simulator,
+a Python local service, and browser dashboards. The C++ simulator models
+packets and devices; it does not open sockets or send network traffic. The
+React dashboard uses the Python HTTP API, and its Network Simulator screen
+drives the separate Python topology simulator. The native executable is
+invoked only through an explicit local process bridge. When a React production
+build is present, the Python server serves it; otherwise, the root-level legacy
+dashboard is served as a fallback. The optional Python live sensor passively
+observes packet metadata on a selected interface and records heuristic
+detections in the same SQLite incident store.
 
 ## Components
 
 ```text
-CyberGuard executable (src/main.cpp)
-                 |
-                 v
-        CyberGuardCore library
-        +--------+---------+
-        |                  |
-      Packet             Network
-                           |
-                           +-- owns NetworkDevice instances
-                               +-- Router
-                               +-- Firewall
-                               +-- Server
-                               +-- Workstation
+Browser
+  +-- React dashboard (dashboard/dist, when built)
+  |      +-- HTTP API --> Python local service (backend/server.py)
+  |                          +-- CyberGuardApplication composition root
+  |                          +-- SQLite repositories and application services
+  |                          +-- Python directed topology simulator
+  |                          +-- optional passive sensor / ML / RAG adapters
+  |                          +-- explicit SimulationBridge --> C++ executable
+  |
+  +-- legacy root dashboard (served only if dashboard/dist is absent)
+
+Native C++ executable (src/main.cpp)
+  +-- CyberGuardCore library
+        +-- Packet
+        +-- Network
+              +-- owns NetworkDevice instances
+                    +-- Router
+                    +-- Firewall
+                    +-- Server
+                    +-- Workstation
 
 CyberGuardTests and CyberGuardSmokeTest also link to CyberGuardCore.
-The default browser app is served from the repository root via `backend/server.py`. The Python runtime is composed by `backend/application.py`; the HTTP handler receives a `CyberGuardApplication` instance through dependency injection. The application owns the incident repository, IOC repository, live monitor, anomaly model lifecycle, and native simulator bridge.
-Legacy files under web/ are kept as reference assets and are not the main entry route.
+Legacy files under web/ are retained as reference assets.
 ```
 
 `Network` owns devices in a `std::vector<std::unique_ptr<NetworkDevice>>`.
@@ -67,7 +76,7 @@ CREATED
        +-- destination accepts packet ------------------------> DELIVERED
 ```
 
-The network uses the first router and first firewall found in its device list.
+The C++ network uses the first router and first firewall found in its device list.
 When devices are added or removed, `Network` refreshes router entries for
 currently registered destinations. Removing a device also removes its stale
 route from each router before refreshing the remaining entries. Routing is a
@@ -96,13 +105,17 @@ the same IPv4 validation. Port zero is representable by the C++ model.
 ## Boundaries and Limitations
 
 - The C++ simulator and browser demo do not send real network traffic. The optional Python live sensor passively captures packet metadata when explicitly started and supported by the host.
-- The native C++ simulator and the browser simulator maintain separate state and
-  separate logic; browser changes do not update the C++ process.
-- The browser topology is a presentation model. Its Internet symbol is not a
-  registered C++ device.
-- The project serves the browser UI from the repository root on
-  `http://localhost:8000/` through the backend server, while the legacy `web/`
-  folder remains non-primary reference content.
+- The modern React dashboard, Python service, Python topology simulator, and
+  C++ engine are distinct components. Dashboard requests use the local API;
+  only the explicit simulation bridge starts the native executable.
+- The legacy root dashboard's simulator keeps its own browser-side state. It is
+  not the C++ simulator and does not send modeled packets to it.
+- The legacy browser topology is a presentation model. Its Internet symbol is
+  not a registered C++ device.
+- The project serves `dashboard/dist/` from
+  `http://127.0.0.1:8000/` when the React dashboard has been built. If that
+  directory is absent, `backend/server.py` serves the allowlisted root
+  dashboard files. The legacy `web/` folder remains reference content.
 - Detection rules and incident management are implemented as local-first
   foundations; automated response, calibrated ML risk scoring, SFML, Docker,
   and AI automation remain out of scope.
@@ -127,19 +140,20 @@ create_server()
             +-- LiveTrafficMonitor
             |       +-- DetectionWindowEngine
             +-- SimulationBridge
-                +-- AnomalyModelService (lazy load, cache, thread-safe scoring)
+            +-- AnomalyModelService (lazy load, cache, thread-safe scoring)
             +-- optional OllamaAnalyst (read-only incident explanation)
 ```
 
 The application object is the composition root: it creates or receives dependencies,
-owns their lifecycle, and exposes use-case operations to the HTTP layer. This keeps
-the request handler from constructing repositories or relying on module-level
-mutable service globals. The native simulator bridge is an object with injectable
-process execution, allowing its orchestration to be tested without launching a
-real executable.
+owns their lifecycle, and exposes use-case operations to the HTTP layer. The
+anomaly lifecycle is delegated to `AnomalyModelService`; the bridge and analyst
+are separate collaborators. This keeps the request handler from constructing
+repositories or relying on module-level mutable service globals. The native
+simulator bridge is an object with injectable process execution, allowing its
+orchestration to be tested without launching a real executable.
 
 
-## Browser Application Object Graph
+## Legacy Browser Controller Object Graph
 
 ```text
 app.js
@@ -152,7 +166,13 @@ app.js
   +-- AnomalyDashboardController
 ```
 
-The JavaScript controllers own their feature-specific UI state, DOM references, event handlers, and async API interactions. The live-monitor and threat-intelligence controllers receive the incident controller as a dependency when they need to refresh the incident view. The browser simulator remains an independent presentation simulation; it does not call the native C++ network engine.
+The legacy JavaScript controllers own their feature-specific UI state, DOM
+references, event handlers, and async API interactions. The live-monitor and
+threat-intelligence controllers receive the incident controller as a dependency
+when they need to refresh the incident view. The legacy browser simulator
+remains an independent presentation simulation; it does not call the native
+C++ network engine. The modern React dashboard uses a separate component tree
+and typed API client.
 
 
 ## Optional Local AI Analyst

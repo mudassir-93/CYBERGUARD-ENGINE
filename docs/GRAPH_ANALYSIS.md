@@ -10,11 +10,20 @@ graph. Nodes are hosts (IP addresses); a directed edge source -> destination
 represents observed communication.
 
 - `detect_fan_out` identifies hosts that contacted many distinct destinations
-  (host sweeps / lateral movement).
+  (possible sweep-like behavior).
 - `detect_fan_in` identifies hosts receiving from many distinct sources
   (potential targets).
 - `to_adjacency` returns an adjacency-list representation for topology
   visualization.
+
+Fan-in and fan-out count **distinct neighboring hosts**, not incidents or
+packets. The detector methods default to a threshold of `3` and include
+degrees greater than or equal to that threshold (`>= 3`). The graph also tracks
+incident counts as edge weights, but those weights do not change fan-in or
+fan-out.
+
+These are graph-shape heuristics, not a verdict that a host performed a scan,
+lateral movement, or other malicious activity.
 
 ## Set theory
 
@@ -69,3 +78,6 @@ valid status transitions for one incident.
 
 The Network Topology screen displays the host communication graph, fan-out and
 fan-in hosts, and the adjacency list, all from the real graph analysis API.
+
+For the mathematical definitions, examples, algorithm complexity, and
+implementation boundaries, see [Discrete structures in CyberGuard](academic/discrete-structures.md).

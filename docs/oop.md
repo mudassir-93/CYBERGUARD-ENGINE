@@ -204,21 +204,29 @@ PacketStatus Network::routePacket(Packet& packet) {
 }
 ```
 
-This is a good demonstration of OOP because:
+This demonstrates interface-based dispatch, with an important coupling point:
 
 - the exact device type is hidden behind the base class
 - each device responds to the same interface in a different way
-- the network can coordinate behavior without tightly coupling to each concrete class
+- the network calls device behavior through the base interface
 
-## 4. Why This Design Is Good OOP
+`Network::routePacket` also uses `dynamic_cast` to select the first concrete
+`Router` and `Firewall` in its device list. The coordinator is therefore
+coupled to those two roles; this is a small educational model, not a fully
+generic multi-hop topology engine.
 
-This project follows solid object-oriented principles because:
+## 4. What the Design Demonstrates
+
+Several object-oriented techniques are visible in the implementation:
 
 - each class has one clear responsibility
 - shared behavior is centralized in a base class
 - each device behaves differently through overriding methods
-- the network owns the object graph instead of using global variables
+- the network owns its device object graph
 - data is protected using private state and public interfaces
+
+These examples demonstrate OOP techniques; they are not a claim that every
+SOLID principle is fully satisfied by every module.
 
 ## 5. Short Professor-Friendly Explanation
 
@@ -228,7 +236,11 @@ If you need to explain it in a few sentences, say:
 
 ## 6. Scope Note
 
-This OOP design intentionally stays within the implemented project scope. It models networking behavior, rule evaluation, and packet flow, but does not include the unrelated detection, incident-management, or AI modules that were explicitly excluded from the project phase plan.
+The C++ examples focus on the in-memory simulator. The Python backend,
+incident-management services, graph analysis, RAG, and optional ML use their
+own object models and are described separately below and in their feature
+guides. The native simulator does not itself become a live sensor or an
+automated response system.
 
 The C++ object model is only one layer of the application. The Python backend also uses service and repository objects; it must not be described as entirely procedural or as entirely OOP without qualification. The browser layer uses JavaScript objects/classes where they improve state ownership and behavior organization. HTML, CSS, JSON, YAML, and build configuration remain declarative formats and are not converted into artificial classes.
 
@@ -259,14 +271,22 @@ New application logic should follow these rules:
 
 The backend refactor is incremental. Existing repositories and sensor components already contain classes; small stateless validation, normalization, and mathematical helpers remain pure functions where a class would add no value.
 
-The browser application is now organized into five feature controllers:
+The legacy root browser application (used when `dashboard/dist/` is absent) is
+organized into five feature controllers:
 - `NetworkSimulatorController` owns simulator state, firewall rules, packet routing, counters, and demo-sequence lifecycle.
 - `IncidentDashboardController` owns incident rendering, filtering, status updates, evidence inspection, and analyst-note workflows.
 - `LiveMonitorController` owns capture-interface selection, start/stop controls, status polling, and incident refresh coordination through an injected incident controller.
 - `ThreatIntelController` owns IOC import and delegates incident refresh to the incident controller.
 - `AnomalyDashboardController` owns the analyst-triggered local anomaly-scoring interaction.
 
-Each controller owns its DOM references and event wiring; callbacks are bound to their controller instance. The page-level composition at the end of `app.js` constructs the controllers and injects cross-feature dependencies. HTML and CSS remain declarative presentation assets.
+Each legacy controller owns its DOM references and event wiring; callbacks are
+bound to its controller instance. The page-level composition at the end of
+`app.js` constructs the controllers and injects cross-feature dependencies.
+HTML and CSS remain declarative presentation assets.
+
+The modern React dashboard in `dashboard/src/` is a separate application. It
+uses React function components for its 12 screens and a typed API client; it
+does not use the legacy `app.js` controller graph.
 
 The actual C++ code structure lives in the `include/` and `src/` folders; backend application composition lives in `backend/application.py`; the browser UI is a separate presentation layer.
 
@@ -308,3 +328,150 @@ app.js composition root
 ```
 
 The browser controllers own feature state and event lifecycle. They call the existing local HTTP API for persistence and monitoring; they do not duplicate backend repositories or ML logic.
+
+## 11. Academic Object-Oriented Foundations
+
+### Objects, classes, state, and behavior
+
+A class defines a type: its permitted state and operations. An object is a
+particular instance of that type. `Packet` is a domain value with source,
+destination, protocol, ports, size, timestamp, and status; `Network` is a
+coordinator with owned devices, aggregate statistics, and a flow manager.
+This separates “what a packet is” from “how the network processes it.”
+
+### Abstraction and contracts
+
+`NetworkDevice` is abstract because its packet behavior is specified by pure
+virtual operations rather than one generic implementation:
+
+```cpp
+class NetworkDevice {
+public:
+    virtual ~NetworkDevice() = default;
+    [[nodiscard]] virtual std::string getType() const = 0;
+    [[nodiscard]] virtual bool receivePacket(Packet& packet) = 0;
+    [[nodiscard]] virtual std::string getStatus() const = 0;
+};
+```
+
+The interface expresses a contract: every concrete device can report its type,
+receive a packet, and report status. A virtual destructor matters because the
+network destroys derived objects through base-class pointers. The C++ base
+class also stores shared identity and online state.
+
+### Encapsulation and invariants
+
+Encapsulation keeps representation details behind a public interface. For
+example, `Firewall` stores `rules_` and counters privately; callers add or clear
+rules through methods and inspect packets through `inspectPacket`. The
+`Packet` constructor validates its address, port, and size inputs before an
+instance enters the network.
+
+Encapsulation does not mean “make every field private regardless of purpose.”
+It means callers should not be able to mutate state in ways that bypass the
+class's invariants or behavior.
+
+### Inheritance, subtyping, and polymorphism
+
+`Router`, `Firewall`, `Server`, and `Workstation` inherit the common
+`NetworkDevice` interface and override its virtual operations. Calling
+`receivePacket` through a `NetworkDevice*` dispatches to the object's concrete
+implementation at runtime.
+
+Inheritance models an “is-a” relationship, but substitutability is the
+important design test: code relying on the base contract should continue to
+work with a derived object. The project uses this relationship to share device
+identity and packet-receive operations, not to imply that all device types have
+identical routing or security behavior.
+
+### Composition, ownership, and lifetime
+
+`Network` has devices; it is not a kind of device. It owns them through
+`std::unique_ptr<NetworkDevice>`:
+
+```cpp
+std::vector<std::unique_ptr<NetworkDevice>> devices_;
+```
+
+This is exclusive ownership. Removing a device destroys it when its owning
+pointer is erased; destroying the network destroys the remaining devices.
+`Network` and `NetworkDevice` delete copy operations and allow moves, making
+the ownership policy explicit. C++ RAII ties resource lifetime to object
+lifetime rather than requiring a separate manual cleanup path.
+
+The same composition pattern appears in Python: `CyberGuardApplication` is a
+composition root that constructs or receives repositories and services, then
+injects them into the HTTP handler. This makes dependencies visible and lets
+tests substitute controlled implementations.
+
+### Runtime type discovery: a deliberate trade-off
+
+The C++ route path calls virtual device methods, but it also uses
+`dynamic_cast<Router*>` and `dynamic_cast<Firewall*>` to find the first router
+and firewall in the owned device list. That means `Network` is coupled to
+those concrete roles even though packet reception uses the abstract interface.
+This simple educational model should not be described as a fully generic
+multi-hop topology engine; the Python `NetworkGraph` is a separate topology
+simulator.
+
+### SOLID as a review lens
+
+SOLID is a set of design heuristics, not a feature checklist:
+
+| Principle | Question for this codebase |
+| --- | --- |
+| Single Responsibility | Does a class own one cohesive reason to change? `FlowManager` aggregates flows; `Firewall` checks rules. |
+| Open/Closed | Can behavior be extended without editing stable code? A new `NetworkDevice` subtype can implement the base interface, though `Network`'s `dynamic_cast` role discovery still needs changes for new routing roles. |
+| Liskov Substitution | Can a subtype be used wherever `NetworkDevice` is expected without breaking its contract? Check each override's online, packet-status, and failure behavior. |
+| Interface Segregation | Are clients forced to depend on methods they do not use? `NetworkDevice` is a small interface, but every subtype must implement all three operations. |
+| Dependency Inversion | Do high-level workflows depend on abstractions and explicit collaborators? The Python composition root and injected repositories make this boundary visible; the C++ network still identifies concrete router/firewall classes. |
+
+These observations describe current structure and trade-offs, not a claim of
+complete adherence to each principle.
+
+### Patterns and when not to use classes
+
+The Python application composition root is a form of dependency injection:
+construction is centralized and collaborators are passed to consumers.
+`AnomalyModelService` isolates the model-loading/scoring lifecycle behind a
+replaceable service. The browser's legacy controllers group state and event
+handling by feature; the React dashboard instead composes function components.
+
+Stateless validation and mathematical transformations remain functions when
+they do not need owned state or a substitutable interface. OOP does not require
+wrapping every operation in a class.
+
+### Object graph
+
+```mermaid
+classDiagram
+  class Network {
+    -vector~unique_ptr~NetworkDevice~~ devices_
+    -NetworkStatistics statistics_
+    -FlowManager flowManager_
+    +routePacket(Packet&) PacketStatus
+  }
+  class NetworkDevice {
+    <<abstract>>
+    -string name_
+    -string ipAddress_
+    -bool online_
+    +receivePacket(Packet&) bool
+    +getStatus() string
+  }
+  class Router
+  class Firewall
+  class Server
+  class Workstation
+  class Packet
+  Network *-- "0..*" NetworkDevice : owns
+  NetworkDevice <|-- Router
+  NetworkDevice <|-- Firewall
+  NetworkDevice <|-- Server
+  NetworkDevice <|-- Workstation
+  Network ..> Packet : routes
+```
+
+The diagram presents the C++ model only. Python repositories and services,
+browser components, declarative files, and optional local tools are separate
+parts of the complete application.

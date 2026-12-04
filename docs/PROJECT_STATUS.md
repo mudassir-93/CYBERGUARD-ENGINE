@@ -3,8 +3,13 @@
 **Updated:** 2026-12-03
 **Branch:** `orchestrator/phase0-audit` (based on `master` at `01c5a60`)
 
-This document tracks the current status of the CyberGuard Engine across the
-implementation roadmap. It is updated as work progresses.
+> Historical status snapshot. Phase labels, branch references, and pending
+> checks below describe the project when this page was last updated; they are
+> not live CI, deployment, or repository status. Use the current source,
+> [getting started](getting-started.md), and
+> [release readiness](RELEASE_READINESS.md) guidance when making decisions.
+
+This document records one point-in-time view of the CyberGuard Engine roadmap.
 
 ## Phase status
 

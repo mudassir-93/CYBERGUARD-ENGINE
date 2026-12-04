@@ -2,6 +2,10 @@
 
 **Current target:** Local-first Windows evaluation build, not a remotely hosted enterprise security product.
 
+> Status snapshot. The CI links, artifact availability, and owner-side checklist
+> below reflect the state recorded when this page was last updated; verify
+> current workflow runs and artifact retention before release decisions.
+
 ## Completed in the repository
 
 - [x] C++20 network simulator and regression tests.

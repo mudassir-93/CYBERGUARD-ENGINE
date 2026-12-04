@@ -32,6 +32,8 @@ data/*.sqlite3-*
 # Local release bundles
 /dist/
 /build-package/
+/docs-site/.docusaurus/
+/docs-site/build/
 
 # Local capture driver installer (Npcap) - requires admin + reboot to install
 npcap-*.exe

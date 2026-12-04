@@ -12,9 +12,9 @@ incident workspace receives normalized detections in SQLite.
 The application itself uses Python 3 and has no mandatory third-party
 runtime dependencies. Install the optional capture dependency:
 
-\`\`\`powershell
+```powershell
 python -m pip install -r requirements-live.txt
-\`\`\`
+```
 
 Packet capture also requires a supported capture driver and permission:
 
@@ -22,7 +22,7 @@ Packet capture also requires a supported capture driver and permission:
   if the selected adapter/driver requires it.
 - Linux: install the distribution's libpcap package and grant the process
   suitable capture permissions (for example, a narrowly scoped
-  \`CAP_NET_RAW\`/capture setup). Avoid running the whole application as root
+  `CAP_NET_RAW`/capture setup). Avoid running the whole application as root
   unless your environment specifically requires it.
 
 If Scapy, Npcap/libpcap, or permissions are unavailable, the rest of CyberGuard
@@ -30,7 +30,7 @@ continues to work and the live-monitoring API reports the reason.
 
 ## Start
 
-Run \`python backend/server.py\`, open \`http://127.0.0.1:8000\`, select a
+Run `python backend/server.py`, open `http://127.0.0.1:8000`, select a
 network interface in **Live network monitoring**, and choose **Start capture**.
 Only one capture session can run in this local process. Stop it from the same
 panel.
@@ -41,10 +41,10 @@ the dashboard or API to an untrusted network.
 
 ## API
 
-- \`GET /api/live/status\` — capture state and counters.
-- \`GET /api/live/interfaces\` — interfaces visible to Scapy.
-- \`POST /api/live/start\` — JSON body \`{"interface":"<interface name>"}\`.
-- \`POST /api/live/stop\` — stop the active capture.
+- `GET /api/live/status` — capture state and counters.
+- `GET /api/live/interfaces` — interfaces visible to Scapy.
+- `POST /api/live/start` — JSON body `{"interface":"<interface name>"}`.
+- `POST /api/live/stop` — stop the active capture.
 
 ## Detection behavior and limits
 

@@ -1,12 +1,17 @@
 # CyberGuard Development and Verification
 
-This guide reflects the current `master` baseline after PRs #1 through #9, with PR #10's local-server hardening/IPv6 sensor and PR #11's portable Windows package merged. Both PR CI jobs passed on Ubuntu and Windows; PR #10 post-merge master CI passed. PR #11's Windows ZIP artifact was successfully built and uploaded; post-merge master CI is pending. The Windows one-command verification helper passes hosted CI, but owner-PC Npcap/Ollama checks remain pending.
+> The CI and owner-validation status in this guide is a historical snapshot,
+> not live workflow status. Check current GitHub Actions runs before relying on
+> a pass or pending result.
 
 ## Source tree
 
 - `include/`, `src/`, `tests/`: C++20 simulator, device model, flow aggregation, scenarios, detection, and native tests.
 - `backend/`: Python application composition, repositories, incident services, live sensor, anomaly analysis, Ollama adapter, guided CLI, and loopback HTTP server.
-- `index.html`, `app.js`, `dashboard.css`: primary browser dashboard and its feature controllers.
+- `dashboard/src/`: modern React/TypeScript dashboard; `backend/server.py` serves
+  `dashboard/dist/` when built.
+- `index.html`, `app.js`, `dashboard.css`: legacy dashboard fallback when the
+  React build is absent.
 - `web/`: legacy browser assets retained for reference.
 - `docs/`: architecture, data contracts, safety boundaries, setup, and milestone tracker.
 - `scripts/`: owner-run verification helpers; no automatic capture or active response.

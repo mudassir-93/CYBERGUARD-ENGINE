@@ -3,6 +3,10 @@
 
 **Status (1 December 2026):** PRs #1–#11 are merged into `master`. PR #10's dual-stack passive sensor and local-server hardening passed Ubuntu/Windows CI and post-merge master CI in run [46591483344](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591483344). PR #11's portable Windows ZIP passed Ubuntu/Windows CI and produced the `CyberGuard-Windows-Portable` artifact in run [46591889954](https://github.com/mudassir-93/CYBERGUARD-ENGINE/actions/runs/46591889954). Post-merge master CI after PR #11 is pending. Owner-PC Npcap/Ollama validation, representative real-world ML evaluation, and owner license selection remain outstanding.
 
+> Historical implementation plan and CI snapshot dated 1 December 2026. Its
+> branch names, merge state, and pending checks are not live status. Verify
+> current source and workflow runs before relying on them.
+
 **Product direction:** AI-powered network security platform.  
 **Initial environment:** Local network simulator and safe, reproducible attack scenarios.  
 **Baseline branch:** `master`  

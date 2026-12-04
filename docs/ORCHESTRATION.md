@@ -1,8 +1,11 @@
 # CyberGuard Orchestration
 
-This document records the engineering orchestration workflow for the CyberGuard Engine
-repository. It is maintained by the Chief Engineering Orchestrator and updated as work
-progresses.
+This document records an engineering orchestration workflow used for the
+CyberGuard Engine repository at the time it was written.
+
+> Historical workflow snapshot. Branch names, phase dependencies, role
+> assignments, and task-board references describe an earlier coordination
+> point, not the current repository workflow or live task state.
 
 ## Working branch
 
