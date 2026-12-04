@@ -28,8 +28,9 @@ def build_rag_services(
 ) -> dict[str, object]:
     """Build a fully wired RAG service bundle.
 
-    Returns a dict with "store", "ingestion", and "query" keys. The Ollama
-    providers are constructed lazily so the rest of the app works without Ollama.
+    Returns a dict with the store, repository ingestion, upload ingestion, and
+    query services. The Ollama providers are constructed without requiring a
+    running Ollama instance so the rest of the app works without Ollama.
     """
     base = Path(data_directory) if data_directory else Path(
         os.environ.get("CYBERGUARD_DATA_DIR", Path(__file__).resolve().parents[2] / "data")

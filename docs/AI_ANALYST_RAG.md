@@ -70,8 +70,15 @@ indexing fails, the dashboard displays the server error and leaves a retry
 action available.
 
 The editable entries in the dashboard's Knowledge Base screen and persisted
-incident evidence are separate stores; the current RAG ingestion source is the
-repository `docs/` directory.
+incident evidence are separate stores. The RAG engine indexes the repository
+`docs/` directory and supports additional user-uploaded text documents.
+
+The AI Analyst accepts UTF-8 `.md`, `.txt`, `.rst`, `.json`, `.yaml`, `.yml`,
+and `.csv` uploads up to 200 KB. Uploads are stored under the configured data
+directory in `rag_uploads/`, then indexed immediately into the same SQLite
+vector store. The document name is sanitized, and unsupported, empty, binary,
+or oversized files are rejected. If indexing fails because Ollama is
+unavailable, the saved file can be uploaded again after Ollama is restored.
 
 Ollama must be reachable from the machine running the Python backend. For an
 Instabox deployment, the loopback address `127.0.0.1:11434` refers to the
@@ -94,6 +101,7 @@ The loopback-only API exposes:
 GET  /api/rag/status
 POST /api/rag/query
 POST /api/rag/ingest
+POST /api/rag/documents
 ```
 
 `POST /api/rag/query` accepts `{"question": "...", "limit": 5}` and returns a
@@ -101,6 +109,17 @@ grounded answer with citations and an evidence-sufficiency flag.
 
 `POST /api/rag/ingest` accepts `{"identifiers": [...]}` (optional) and indexes
 documents into the vector store.
+
+`POST /api/rag/documents` accepts a raw UTF-8 text body with
+`Content-Type: text/plain` and a URL-encoded `X-Document-Name` header. It
+validates the filename, extension, encoding, and 200 KB size limit, then stores
+and indexes the uploaded document. The response includes its sanitized name,
+the indexed document count, and the total RAG chunk count.
+
+If the dashboard reports a non-JSON HTTP 5xx response, the backend or an
+intermediate proxy returned an error page instead of the API's JSON response.
+The dashboard preserves the HTTP status and recommends checking backend and
+proxy logs; the status alone cannot identify which service failed.
 
 ## Safety and limitations
 

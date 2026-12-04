@@ -196,6 +196,8 @@ export interface ServiceCheck {
   executable?: string
 }
 
+export const MAX_RAG_DOCUMENT_BYTES = 200_000
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
     headers: { "Content-Type": "application/json" },
@@ -433,6 +435,19 @@ export const api = {
     request<{ documents_indexed: number; chunks_total: number }>("/api/rag/ingest", {
       method: "POST",
       body: JSON.stringify({ identifiers }),
+    }),
+  ragUploadDocument: async (file: File) =>
+    request<{
+      document: { id: string; name: string }
+      documents_indexed: number
+      chunks_total: number
+    }>("/api/rag/documents", {
+      method: "POST",
+      headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Document-Name": encodeURIComponent(file.name),
+      },
+      body: await file.arrayBuffer(),
     }),
   explainIncident: (incidentId: string) =>
     request<{ model: string; explanation: string }>("/api/analyst/explain", {

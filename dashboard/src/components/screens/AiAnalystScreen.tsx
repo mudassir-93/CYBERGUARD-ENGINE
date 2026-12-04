@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from "react"
-import { Bot, BookOpen, Database, RefreshCw } from "lucide-react"
-import { api } from "@/lib/api/client"
+import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { Bot, BookOpen, Database, RefreshCw, Upload } from "lucide-react"
+import { api, MAX_RAG_DOCUMENT_BYTES } from "@/lib/api/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,8 +18,13 @@ export function AiAnalystScreen() {
   const [ragModel, setRagModel] = useState<string | null>(null)
   const [ragStatus, setRagStatus] = useState<{ configured: boolean; chunks: number } | null>(null)
   const [indexing, setIndexing] = useState(false)
+  const [querying, setQuerying] = useState(false)
+  const [documentFile, setDocumentFile] = useState<File | null>(null)
+  const [uploadingDocument, setUploadingDocument] = useState(false)
   const [indexError, setIndexError] = useState<string | null>(null)
   const [indexMessage, setIndexMessage] = useState<string | null>(null)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const [uploadMessage, setUploadMessage] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
   const indexDocuments = useCallback(async (isCurrent: () => boolean = () => true) => {
@@ -90,6 +95,7 @@ export function AiAnalystScreen() {
       setMessage("Enter a question.")
       return
     }
+    setQuerying(true)
     setMessage("Retrieving evidence and asking the local model…")
     try {
       const result = await api.ragQuery(question.trim())
@@ -101,6 +107,38 @@ export function AiAnalystScreen() {
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "RAG query failed")
       setAnswer(null)
+    } finally {
+      setQuerying(false)
+    }
+  }
+
+  async function uploadDocument(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    if (!documentFile) {
+      setUploadError("Choose a document to add to the knowledge base.")
+      return
+    }
+    if (documentFile.size > MAX_RAG_DOCUMENT_BYTES) {
+      setUploadError("Documents must be 200 KB or smaller.")
+      return
+    }
+
+    setUploadingDocument(true)
+    setUploadError(null)
+    setUploadMessage(null)
+    try {
+      const result = await api.ragUploadDocument(documentFile)
+      setRagStatus({ configured: true, chunks: result.chunks_total })
+      setUploadMessage(
+        `Indexed "${result.document.name}" (${result.documents_indexed} document${result.documents_indexed === 1 ? "" : "s"}); the knowledge base now has ${result.chunks_total} chunks.`,
+      )
+      setDocumentFile(null)
+      form.reset()
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Unable to upload and index document")
+    } finally {
+      setUploadingDocument(false)
     }
   }
 
@@ -145,7 +183,7 @@ export function AiAnalystScreen() {
             rows={3}
           />
           <div className="flex flex-wrap gap-2">
-            <Button onClick={ask}>
+            <Button onClick={ask} disabled={querying}>
               <Database className="h-4 w-4" /> Ask the knowledge base
             </Button>
             {ragStatus?.configured && (
@@ -159,6 +197,41 @@ export function AiAnalystScreen() {
             The first visit indexes the repository&apos;s <code>docs/</code> folder. Ollama must run on the same host as
             the backend; a remote Instabox server cannot use Ollama running only on your computer.
           </p>
+          <div className="space-y-3 rounded-md border p-4">
+            <div>
+              <h3 className="font-semibold">Put a document into RAG</h3>
+              <p className="text-sm text-muted-foreground">
+                Upload Markdown, text, reStructuredText, JSON, YAML, or CSV (UTF-8, up to 200 KB). The file is saved
+                locally and indexed immediately.
+              </p>
+            </div>
+            <form className="space-y-3" onSubmit={(event) => void uploadDocument(event)}>
+              <label className="block space-y-2 text-sm font-medium">
+                Choose document
+                <input
+                  aria-label="Choose a document to add to RAG"
+                  accept=".md,.txt,.rst,.json,.yaml,.yml,.csv"
+                  className="block w-full text-sm file:mr-3 file:rounded-md file:border file:bg-background file:px-3 file:py-2"
+                  type="file"
+                  onChange={(event) => {
+                    setDocumentFile(event.target.files?.[0] ?? null)
+                    setUploadError(null)
+                    setUploadMessage(null)
+                  }}
+                />
+              </label>
+              {uploadError && (
+                <div role="alert" className="rounded-md border border-destructive bg-destructive/10 p-3 text-sm text-destructive">
+                  {uploadError}
+                </div>
+              )}
+              {uploadMessage && <p role="status" className="text-sm text-muted-foreground">{uploadMessage}</p>}
+              <Button type="submit" disabled={!documentFile || uploadingDocument || indexing || !ragStatus?.configured}>
+                <Upload className="h-4 w-4" />
+                {uploadingDocument ? "Uploading and indexing…" : "Upload & index document"}
+              </Button>
+            </form>
+          </div>
           {answer && (
             <div className="space-y-2">
               <pre className="whitespace-pre-wrap rounded-md bg-muted p-3 text-sm">{answer}</pre>

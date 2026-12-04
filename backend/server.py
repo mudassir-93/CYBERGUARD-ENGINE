@@ -303,14 +303,21 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
         if path == "/api/rag/documents":
             try:
                 raw_length = self.headers.get("Content-Length", "")
-                if not raw_length.isdigit() or int(raw_length) < 1:
+                if not raw_length.isascii() or not raw_length.isdigit():
+                    self.close_connection = True
+                    raise ValueError("document request body must have a valid Content-Length")
+                length = int(raw_length)
+                if length < 1:
+                    self.close_connection = True
                     raise ValueError("document request body must not be empty")
-                if int(raw_length) > MAX_RAG_DOCUMENT_BYTES:
+                if length > MAX_RAG_DOCUMENT_BYTES:
+                    self.close_connection = True
                     return self._json(413, {"error": "document must be 200 KB or smaller"})
                 if self.headers.get("Content-Type", "").split(";", 1)[0].strip().lower() != "text/plain":
+                    self.close_connection = True
                     raise ValueError("Content-Type must be text/plain")
-                content = self.rfile.read(int(raw_length))
-                if len(content) != int(raw_length):
+                content = self.rfile.read(length)
+                if len(content) != length:
                     raise ValueError("document ended before Content-Length bytes were received")
                 filename = unquote(self.headers.get("X-Document-Name", ""))
                 return self._json(
