@@ -13,6 +13,8 @@ export function LiveMonitoringScreen() {
   const [selected, setSelected] = useState("")
   const [message, setMessage] = useState<string | null>(null)
   const [captureAction, setCaptureAction] = useState<"start" | "stop" | null>(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null)
   const captureActionInProgress = useRef(false)
   const capturePermissionDenied = /operation not permitted|permission denied/i.test(status?.last_error ?? "")
 
@@ -21,6 +23,7 @@ export function LiveMonitoringScreen() {
       const [statusData, interfaceData] = await Promise.all([api.liveStatus(), api.liveInterfaces()])
       setStatus(statusData)
       setInterfaces(interfaceData.interfaces)
+      setLastUpdated(new Date())
       setSelected((current) => {
         if (statusData.running && statusData.interface) return statusData.interface
         if (interfaceData.interfaces.some((item) => item.name === current)) return current
@@ -31,6 +34,16 @@ export function LiveMonitoringScreen() {
       setMessage(err instanceof Error ? err.message : "Unable to read capture status")
     }
   }, [])
+
+  async function refresh() {
+    if (refreshing) return
+    setRefreshing(true)
+    try {
+      await load()
+    } finally {
+      setRefreshing(false)
+    }
+  }
 
   useEffect(() => {
     load()
@@ -126,10 +139,16 @@ export function LiveMonitoringScreen() {
             >
               <Square className="h-4 w-4" /> {captureAction === "stop" ? "Stopping..." : "Stop capture"}
             </Button>
-            <Button variant="ghost" onClick={() => void load()} disabled={captureAction !== null}>
-              <RefreshCw className="h-4 w-4" /> Refresh
+            <Button variant="ghost" onClick={() => void refresh()} disabled={captureAction !== null || refreshing}>
+              <RefreshCw className={`h-4 w-4${refreshing ? " animate-spin" : ""}`} />
+              {refreshing ? "Refreshing..." : "Refresh"}
             </Button>
           </div>
+          <p aria-live="polite" className="text-xs text-muted-foreground">
+            {lastUpdated
+              ? `Auto-refreshes every 3 seconds · Last updated ${lastUpdated.toLocaleTimeString()}`
+              : "Loading capture status and interfaces..."}
+          </p>
           <p role="status" className="text-sm text-muted-foreground">
             {!status
               ? "Loading capture status..."
