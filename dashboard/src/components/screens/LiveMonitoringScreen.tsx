@@ -14,6 +14,7 @@ export function LiveMonitoringScreen() {
   const [message, setMessage] = useState<string | null>(null)
   const [captureAction, setCaptureAction] = useState<"start" | "stop" | null>(null)
   const captureActionInProgress = useRef(false)
+  const capturePermissionDenied = /operation not permitted|permission denied/i.test(status?.last_error ?? "")
 
   const load = useCallback(async () => {
     try {
@@ -76,7 +77,7 @@ export function LiveMonitoringScreen() {
       <div>
         <h1 className="text-2xl font-bold">Live Network Monitoring</h1>
         <p className="text-sm text-muted-foreground">
-          Optional passive packet metadata capture. Requires Scapy plus a supported capture driver.
+          Optional passive capture reads packet metadata only. It does not send traffic; this host must allow packet capture.
         </p>
       </div>
 
@@ -84,7 +85,7 @@ export function LiveMonitoringScreen() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Capture controls</CardTitle>
+          <CardTitle>Live capture controls</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="flex flex-wrap items-center gap-2">
@@ -93,7 +94,7 @@ export function LiveMonitoringScreen() {
               onValueChange={setSelected}
               disabled={!status?.available || interfaces.length === 0 || status.running || captureAction !== null}
             >
-              <SelectTrigger className="w-full sm:w-72">
+              <SelectTrigger className="w-full sm:w-72" aria-label="Network interface">
                 <SelectValue
                   placeholder={
                     !status?.available
@@ -129,25 +130,32 @@ export function LiveMonitoringScreen() {
               <RefreshCw className="h-4 w-4" /> Refresh
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p role="status" className="text-sm text-muted-foreground">
             {!status
               ? "Loading capture status..."
               : status.last_error
                 ? status.running
-                  ? "Capture is active but has reported an error."
-                  : "Capture failed; see the error details below."
+                  ? "Capture is running, but packet processing reported an error."
+                  : "Capture is stopped because the host reported an error."
                 : status.available
               ? status.running
-                ? `Capture running on ${status.interface}`
+                ? `Capture is running on ${status.interface}.`
                 : interfaces.length === 0
-                  ? "No capture interfaces are available. Check Scapy, Npcap/libpcap, and capture permissions."
-                  : "Capture stopped"
-              : "Capture unavailable. Install optional capture support and check Npcap/libpcap."}
+                  ? "No interfaces are available. Check Scapy and the host's capture driver and permissions."
+                  : "Capture is stopped. Choose an interface, then select Start capture."
+                : "Capture support is unavailable. Install Scapy and check the host's capture driver."}
           </p>
           {status?.last_error && (
             <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
-              <p className="font-medium">Capture error</p>
+              <p className="font-medium">Why capture is not working</p>
               <p className="mt-1 break-words">{status.last_error}</p>
+              {capturePermissionDenied && (
+                <p className="mt-2 text-muted-foreground">
+                  This host does not grant packet-capture privileges, so live capture cannot start here.
+                  The network simulator below still works. For real capture, run the backend on a machine you control
+                  with Linux CAP_NET_RAW or Windows Npcap installed and administrator access.
+                </p>
+              )}
               {/winpcap|npcap/i.test(status.last_error) && (
                 <p className="mt-2 text-muted-foreground">
                   On Windows, install Npcap with WinPcap API-compatible mode, then restart the backend.
@@ -155,6 +163,10 @@ export function LiveMonitoringScreen() {
               )}
             </div>
           )}
+          <p className="text-xs text-muted-foreground">
+            Real capture requires host packet-capture privileges. Hosted Linux environments may block it even when an
+            interface is listed; if Start reports “Operation not permitted,” use the simulator below.
+          </p>
         </CardContent>
       </Card>
 

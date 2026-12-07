@@ -3,6 +3,7 @@ import json
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from urllib.error import HTTPError
@@ -43,6 +44,14 @@ class IncidentApiTests(unittest.TestCase):
                           headers=request_headers)
         with urlopen(request, timeout=3) as response:
             return response.status, json.loads(response.read().decode("utf-8"))
+
+    def wait_for_rag_query(self, query_id):
+        for _ in range(100):
+            status, body = self.request_json("/api/rag/query/" + query_id)
+            if status != 202:
+                return status, body
+            time.sleep(0.01)
+        self.fail("RAG query did not finish")
 
     def request_csv(self, path, filename, content):
         request = Request(self.base + path, data=content, method="POST", headers={
@@ -557,11 +566,16 @@ class IncidentApiTests(unittest.TestCase):
             model="test-model",
         )
         self.application._rag = {"query": query, "store": Mock(), "ingestion": Mock()}
-        status, body = self.request_json("/api/rag/query", "POST", {"question": "How is port scan detected?"})
+        status, accepted = self.request_json(
+            "/api/rag/query", "POST", {"question": "How is port scan detected?"}
+        )
+        self.assertEqual(status, 202)
+        status, body = self.wait_for_rag_query(accepted["query_id"])
         self.assertEqual(status, 200)
-        self.assertIn("answer", body)
-        self.assertIn("citations", body)
-        self.assertTrue(body["evidence_sufficient"])
+        self.assertEqual(body["status"], "complete")
+        self.assertEqual(body["result"]["answer"], "Port scan detection is covered in the guide.")
+        self.assertIn("citations", body["result"])
+        self.assertTrue(body["result"]["evidence_sufficient"])
         query.query.assert_called_once()
 
     def test_rag_query_returns_json_for_unexpected_server_errors(self):
@@ -570,12 +584,53 @@ class IncidentApiTests(unittest.TestCase):
         query.query.side_effect = OSError("test transport failure")
         self.application._rag = {"query": query, "store": Mock(), "ingestion": Mock()}
 
+        status, accepted = self.request_json(
+            "/api/rag/query", "POST", {"question": "How is RAG indexed?"}
+        )
+        self.assertEqual(status, 202)
         with self.assertRaises(HTTPError) as caught:
-            self.request_json("/api/rag/query", "POST", {"question": "How is RAG indexed?"})
+            self.wait_for_rag_query(accepted["query_id"])
 
         self.assertEqual(caught.exception.code, 500)
         body = json.loads(caught.exception.read().decode("utf-8"))
         self.assertEqual(body["error"], "RAG query failed; check backend logs")
+
+    def test_rag_query_returns_pending_while_model_work_is_running(self):
+        started = threading.Event()
+        release = threading.Event()
+
+        def slow_query(question, limit):
+            started.set()
+            release.wait(timeout=2)
+            return {
+                "answer": "CyberGuard is a defensive security project.",
+                "citations": ["architecture.md"],
+                "evidence_sufficient": True,
+                "model": "test-model",
+            }
+
+        with patch.object(self.application, "rag_query", side_effect=slow_query):
+            try:
+                status, accepted = self.request_json(
+                    "/api/rag/query", "POST", {"question": "What is CyberGuard about?"}
+                )
+                self.assertEqual(status, 202)
+                self.assertTrue(started.wait(timeout=1))
+                status, pending = self.request_json(
+                    "/api/rag/query/" + accepted["query_id"]
+                )
+                self.assertEqual(status, 202)
+                self.assertEqual(pending["status"], "pending")
+                release.set()
+                status, completed = self.wait_for_rag_query(accepted["query_id"])
+                self.assertEqual(status, 200)
+                self.assertEqual(completed["status"], "complete")
+                self.assertEqual(
+                    completed["result"]["answer"],
+                    "CyberGuard is a defensive security project.",
+                )
+            finally:
+                release.set()
 
     def test_rag_document_upload_persists_and_indexes_text(self):
         from unittest.mock import Mock

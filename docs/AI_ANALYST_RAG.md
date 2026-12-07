@@ -107,8 +107,15 @@ POST /api/rag/ingest
 POST /api/rag/documents
 ```
 
-`POST /api/rag/query` accepts `{"question": "...", "limit": 5}` and returns a
-grounded answer with citations and an evidence-sufficiency flag.
+`POST /api/rag/query` accepts `{"question": "...", "limit": 5}` and immediately
+returns HTTP 202 with a `query_id`. Poll
+`GET /api/rag/query/{query_id}` until it returns HTTP 200 with a grounded answer,
+citations, and an evidence-sufficiency flag. While model work is in progress,
+the status endpoint returns HTTP 202 with `{"status":"pending"}`. This keeps
+slow or cold Ollama model loads from holding open a browser/proxy request.
+Completed jobs are retained for ten minutes; the server limits simultaneous
+pending queries and returns HTTP 503 with a retry message when capacity is full.
+Completed job references are kept for at most ten minutes after submission.
 
 `POST /api/rag/ingest` accepts `{"identifiers": [...]}` (optional) and indexes
 documents into the vector store.
@@ -122,7 +129,9 @@ the indexed document count, and the total RAG chunk count.
 If the dashboard reports a non-JSON HTTP 5xx response, the backend or an
 intermediate proxy returned an error page instead of the API's JSON response.
 The dashboard preserves the HTTP status and recommends checking backend and
-proxy logs; the status alone cannot identify which service failed.
+proxy logs; the status alone cannot identify which service failed. RAG queries
+now return promptly and are polled separately, so a long model response should
+not keep the initial request open until a proxy timeout.
 
 ## Safety and limitations
 

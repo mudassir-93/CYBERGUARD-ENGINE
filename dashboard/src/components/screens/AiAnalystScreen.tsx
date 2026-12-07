@@ -98,12 +98,26 @@ export function AiAnalystScreen() {
     setQuerying(true)
     setMessage("Retrieving evidence and asking the local model…")
     try {
-      const result = await api.ragQuery(question.trim())
-      setAnswer(result.answer)
-      setCitations(result.citations)
-      setEvidenceSufficient(result.evidence_sufficient)
-      setRagModel(result.model)
-      setMessage(null)
+      const { query_id: queryId } = await api.ragQuery(question.trim())
+      const deadline = Date.now() + 7 * 60 * 1000
+      let nextProgressMessage = Date.now() + 10_000
+      while (Date.now() < deadline) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1_000))
+        const query = await api.ragQueryStatus(queryId)
+        if (query.status === "complete") {
+          setAnswer(query.result.answer)
+          setCitations(query.result.citations)
+          setEvidenceSufficient(query.result.evidence_sufficient)
+          setRagModel(query.result.model)
+          setMessage(null)
+          return
+        }
+        if (Date.now() >= nextProgressMessage) {
+          setMessage("The local model is still preparing an answer…")
+          nextProgressMessage = Date.now() + 10_000
+        }
+      }
+      throw new Error("The query is still processing. Please retry in a moment.")
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "RAG query failed")
       setAnswer(null)

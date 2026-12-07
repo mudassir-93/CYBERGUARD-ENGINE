@@ -38,6 +38,13 @@ different interface while capture is active is rejected. If Scapy's sniffer
 thread fails, status reports capture as stopped and exposes the error instead
 of presenting a false running state.
 
+An `Operation not permitted` or `Permission denied` capture error means the
+host does not grant packet-capture privileges. The dashboard reports capture
+as stopped and explains the host requirements. Some hosted Linux sandboxes,
+including Instabox, do not provide the raw-packet permissions needed for real
+capture; the simulator remains usable there. Run the backend on an authorized
+machine with the required privileges to capture real traffic.
+
 The Live Monitoring screen also embeds the interactive **Network Simulator**
 for demonstrations. Its synthetic route events and event stream are separate
 from real capture counters and the live traffic chart; simulated packets are

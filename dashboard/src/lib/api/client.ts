@@ -97,6 +97,13 @@ export interface LiveStatus {
   protocols: Record<string, number>
 }
 
+export interface RagQueryResult {
+  answer: string
+  citations: string[]
+  evidence_sufficient: boolean
+  model: string
+}
+
 export interface LiveTrafficSample {
   timestamp: number
   packets: number
@@ -435,10 +442,15 @@ export const api = {
   graphIncident: (id: string) => request<Record<string, unknown>>(`/api/graph/incidents/${encodeURIComponent(id)}`),
   ragStatus: () => request<{ configured: boolean; chunks: number }>("/api/rag/status"),
   ragQuery: (question: string, limit?: number) =>
-    request<{ answer: string; citations: string[]; evidence_sufficient: boolean; model: string }>("/api/rag/query", {
+    request<{ query_id: string; status: "pending" }>("/api/rag/query", {
       method: "POST",
       body: JSON.stringify({ question, limit }),
     }),
+  ragQueryStatus: (queryId: string) =>
+    request<
+      | { status: "pending" }
+      | { status: "complete"; result: RagQueryResult }
+    >(`/api/rag/query/${encodeURIComponent(queryId)}`),
   ragIngest: (identifiers?: string[]) =>
     request<{ documents_indexed: number; chunks_total: number }>("/api/rag/ingest", {
       method: "POST",

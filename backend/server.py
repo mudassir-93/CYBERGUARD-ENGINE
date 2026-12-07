@@ -2,9 +2,13 @@ import json
 import ipaddress
 import hmac
 import os
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
+from uuid import uuid4
 
 from application import (
     MAX_ANOMALY_DATASET_BYTES,
@@ -16,8 +20,25 @@ from threatfox_feed import ThreatFoxError
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_BODY_BYTES = 1_000_000
+MAX_PENDING_RAG_QUERIES = 4
+MAX_RAG_QUERY_JOBS = 64
+RAG_QUERY_JOB_RETENTION_SECONDS = 600
 STATIC_FILES = frozenset({"index.html", "app.js", "dashboard.css"})
 DASHBOARD_DIST = ROOT / "dashboard" / "dist"
+
+
+class CyberGuardHTTPServer(ThreadingHTTPServer):
+    def __init__(self, server_address, request_handler):
+        super().__init__(server_address, request_handler)
+        self.rag_query_executor = ThreadPoolExecutor(
+            max_workers=2, thread_name_prefix="cyberguard-rag"
+        )
+        self.rag_query_jobs = {}
+        self.rag_query_lock = threading.Lock()
+
+    def server_close(self):
+        super().server_close()
+        self.rag_query_executor.shutdown(wait=True)
 
 
 class CyberGuardHandler(SimpleHTTPRequestHandler):
@@ -118,6 +139,59 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
             and hmac.compare_digest(authorization[7:], token)
         )
 
+    def _submit_rag_query(self, question, limit):
+        now = time.monotonic()
+        with self.server.rag_query_lock:
+            jobs = self.server.rag_query_jobs
+            expired = [
+                query_id
+                for query_id, (future, created_at) in jobs.items()
+                if future.done() and now - created_at > RAG_QUERY_JOB_RETENTION_SECONDS
+            ]
+            for query_id in expired:
+                del jobs[query_id]
+
+            pending = sum(not future.done() for future, _ in jobs.values())
+            if pending >= MAX_PENDING_RAG_QUERIES:
+                return None
+
+            while len(jobs) >= MAX_RAG_QUERY_JOBS:
+                completed = next(
+                    (query_id for query_id, (future, _) in jobs.items() if future.done()),
+                    None,
+                )
+                if completed is None:
+                    return None
+                del jobs[completed]
+
+            query_id = uuid4().hex
+            future = self.server.rag_query_executor.submit(
+                self.application.rag_query, question, limit
+            )
+            jobs[query_id] = (future, now)
+            return query_id
+
+    def _rag_query_status(self, query_id):
+        with self.server.rag_query_lock:
+            job = self.server.rag_query_jobs.get(query_id)
+        if job is None:
+            return self._json(404, {"error": "RAG query was not found"})
+
+        future, _ = job
+        if not future.done():
+            return self._json(202, {"status": "pending"})
+        try:
+            result = future.result()
+        except RuntimeError as error:
+            return self._json(503, {"status": "failed", "error": str(error)})
+        except Exception as error:
+            self.log_error("RAG query failed (%s)", type(error).__name__)
+            return self._json(
+                500,
+                {"status": "failed", "error": "RAG query failed; check backend logs"},
+            )
+        return self._json(200, {"status": "complete", "result": result})
+
     def _body(self):
         raw_length = self.headers.get("Content-Length", "")
         if not raw_length.isdigit():
@@ -145,6 +219,11 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
             return self._json(200, {"status": "ok"})
         if parsed.path.startswith("/api/") and not self._is_api_client_authorized():
             return self._json(403, {"error": "CyberGuard API request is not authorized"})
+        if parsed.path.startswith("/api/rag/query/"):
+            query_id = parsed.path.removeprefix("/api/rag/query/")
+            if len(query_id) != 32 or any(char not in "0123456789abcdef" for char in query_id):
+                return self._json(404, {"error": "RAG query was not found"})
+            return self._rag_query_status(query_id)
         if parsed.path == "/api/rag/status":
             return self._json(200, self.application.rag_status())
         if parsed.path == "/api/graph/analyze":
@@ -292,14 +371,15 @@ class CyberGuardHandler(SimpleHTTPRequestHandler):
                 limit = payload.get("limit", 5)
                 if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10:
                     raise ValueError("limit must be an integer from 1 to 10")
-                return self._json(200, self.application.rag_query(question.strip(), limit))
+                query_id = self._submit_rag_query(question.strip(), limit)
+                if query_id is None:
+                    return self._json(
+                        503,
+                        {"error": "RAG query capacity is full; try again shortly"},
+                    )
+                return self._json(202, {"query_id": query_id, "status": "pending"})
             except ValueError as error:
                 return self._json(400, {"error": str(error)})
-            except RuntimeError as error:
-                return self._json(503, {"error": str(error)})
-            except Exception as error:
-                self.log_error("RAG query failed (%s)", type(error).__name__)
-                return self._json(500, {"error": "RAG query failed; check backend logs"})
         if path == "/api/rag/documents":
             try:
                 raw_length = self.headers.get("Content-Length", "")
@@ -524,7 +604,7 @@ def create_server(host: str = "127.0.0.1", port: int = 8000,
         )
     if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
         raise ValueError("port must be an integer between 0 and 65535")
-    server = ThreadingHTTPServer((host, port), CyberGuardHandler)
+    server = CyberGuardHTTPServer((host, port), CyberGuardHandler)
     server.application = application or create_application()
     return server
 

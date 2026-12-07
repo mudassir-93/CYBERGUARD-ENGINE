@@ -32,6 +32,45 @@ class LiveDetectionWindowTests(unittest.TestCase):
             self.assertFalse(status["running"])
             self.assertEqual(status["last_error"], "winpcap is not installed")
 
+    def test_status_marks_permission_denied_capture_as_stopped(self):
+        with tempfile.TemporaryDirectory() as directory:
+            monitor = LiveTrafficMonitor(IncidentStore(Path(directory) / "traffic.sqlite3"))
+
+            class FailedSniffer:
+                running = True
+                exception = None
+
+            monitor._sniffer = FailedSniffer()
+            monitor._interface = "eth0"
+            monitor._last_error = "[Errno 1] Operation not permitted"
+
+            self.assertFalse(monitor.status()["running"])
+
+    def test_start_retries_after_permission_denied_capture(self):
+        class FakeSniffer:
+            def __init__(self, **kwargs):
+                self.running = False
+                self.exception = None
+            def start(self):
+                self.running = True
+            def stop(self):
+                self.running = False
+
+        with tempfile.TemporaryDirectory() as directory:
+            monitor = LiveTrafficMonitor(IncidentStore(Path(directory) / "traffic.sqlite3"))
+            failed_sniffer = FakeSniffer()
+            failed_sniffer.running = True
+            monitor._sniffer = failed_sniffer
+            monitor._interface = "eth0"
+            monitor._last_error = "[Errno 1] Operation not permitted"
+            with patch("scapy.all.AsyncSniffer", FakeSniffer), patch(
+                "live_monitor.list_capture_interfaces",
+                return_value=[{"name": "eth0", "description": "Ethernet"}],
+            ):
+                status = monitor.start("eth0")
+            self.assertTrue(status["running"])
+            self.assertIsNot(monitor._sniffer, failed_sniffer)
+
     def test_status_reports_recent_packet_rates_without_packet_details(self):
         with tempfile.TemporaryDirectory() as directory:
             monitor = LiveTrafficMonitor(IncidentStore(Path(directory) / "traffic.sqlite3"))

@@ -204,15 +204,25 @@ class LiveTrafficMonitor:
         self._last_error = None
         self._started_at = None
 
+    @staticmethod
+    def _is_capture_permission_error(error: str | None) -> bool:
+        normalized = error.lower() if error else ""
+        return any(
+            detail in normalized
+            for detail in ("operation not permitted", "permission denied")
+        )
+
     def status(self) -> dict[str, Any]:
         with self._lock:
             sniffer_error = getattr(self._sniffer, "exception", None) if self._sniffer is not None else None
             if sniffer_error is not None:
                 self._last_error = str(sniffer_error)[:500]
+            permission_error = self._is_capture_permission_error(self._last_error)
             running = bool(
                 self._sniffer is not None
                 and getattr(self._sniffer, "running", False)
                 and sniffer_error is None
+                and not permission_error
             )
             current_second = int(time.monotonic())
             current_timestamp = int(time.time())
@@ -261,12 +271,16 @@ class LiveTrafficMonitor:
             raise ValueError("Selected network interface is not available")
         with self._lock:
             if self._sniffer is not None and getattr(self._sniffer, "running", False):
-                if getattr(self._sniffer, "exception", None) is None:
+                if (
+                    getattr(self._sniffer, "exception", None) is None
+                    and not self._is_capture_permission_error(self._last_error)
+                ):
                     if self._interface == interface:
                         return self.status()
                     raise RuntimeError(
                         f"Live monitoring is already running on {self._interface}"
                     )
+                self._sniffer = None
             self._engine = DetectionWindowEngine()
             self._packets_seen = self._detections = self._ingest_errors = 0
             self._traffic_buckets.clear()
