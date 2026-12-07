@@ -6,6 +6,12 @@ import { defineConfig } from 'vite'
 const backendHost = process.env.CYBERGUARD_HOST || '127.0.0.1'
 const backendPort = process.env.CYBERGUARD_PORT || '8000'
 const proxyHost = backendHost.includes(':') ? `[${backendHost}]` : backendHost
+const apiProxy = {
+  '/api': {
+    target: `http://${proxyHost}:${backendPort}`,
+    changeOrigin: true,
+  },
+}
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -17,13 +23,11 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    proxy: {
-      // Proxy API calls to the local CyberGuard backend during development.
-      '/api': {
-        target: `http://${proxyHost}:${backendPort}`,
-        changeOrigin: true,
-      },
-    },
+    proxy: apiProxy,
+  },
+  preview: {
+    port: 4173,
+    proxy: apiProxy,
   },
   build: {
     outDir: 'dist',
