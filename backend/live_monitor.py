@@ -7,9 +7,11 @@ from __future__ import annotations
 
 import ipaddress
 import importlib.util
+import sys
 import threading
 import time
 from collections import defaultdict, deque
+from pathlib import Path
 from typing import Any
 
 from incidents import IncidentStore
@@ -184,8 +186,29 @@ def list_capture_interfaces() -> list[dict[str, str]]:
     for interface in conf.ifaces.values():
         name = str(getattr(interface, "name", "") or "")
         if name:
-            result.append({"name": name, "description": str(getattr(interface, "description", "") or name)})
-    return sorted(result, key=lambda item: (item["description"].lower(), item["name"]))
+            state = _interface_operstate(name)
+            if state == "down":
+                continue
+            result.append((
+                state,
+                {"name": name, "description": str(getattr(interface, "description", "") or name)},
+            ))
+    return [
+        item
+        for _, item in sorted(
+            result,
+            key=lambda entry: (entry[0] != "up", entry[1]["description"].lower(), entry[1]["name"]),
+        )
+    ]
+
+
+def _interface_operstate(name: str) -> str | None:
+    if not sys.platform.startswith("linux"):
+        return None
+    try:
+        return (Path("/sys/class/net") / name / "operstate").read_text(encoding="ascii").strip().lower()
+    except OSError:
+        return None
 
 
 class LiveTrafficMonitor:

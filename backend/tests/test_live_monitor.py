@@ -2,11 +2,12 @@ import importlib.util
 import sys
 import unittest
 import tempfile
+from types import SimpleNamespace
 from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from live_monitor import DetectionWindowEngine, LiveTrafficMonitor, packet_observation
+from live_monitor import DetectionWindowEngine, LiveTrafficMonitor, list_capture_interfaces, packet_observation
 from incidents import IncidentStore
 
 # Scapy is an optional dependency. The packet-adapter tests exercise real Scapy
@@ -16,6 +17,21 @@ _SCAPY_AVAILABLE = importlib.util.find_spec("scapy") is not None
 
 
 class LiveDetectionWindowTests(unittest.TestCase):
+    @unittest.skipUnless(_SCAPY_AVAILABLE, "Scapy is not installed")
+    def test_capture_interfaces_skip_down_devices_and_prioritize_up_devices(self):
+        interfaces = {
+            "dummy0": SimpleNamespace(name="dummy0", description="dummy0"),
+            "eth0": SimpleNamespace(name="eth0", description="eth0"),
+            "lo": SimpleNamespace(name="lo", description="lo"),
+        }
+        states = {"dummy0": "down", "eth0": "up", "lo": "unknown"}
+        with patch("scapy.all.conf", SimpleNamespace(ifaces=interfaces)), patch(
+            "live_monitor._interface_operstate", side_effect=lambda name: states[name]
+        ):
+            result = list_capture_interfaces()
+
+        self.assertEqual([item["name"] for item in result], ["eth0", "lo"])
+
     def test_status_marks_sniffer_exception_as_stopped(self):
         with tempfile.TemporaryDirectory() as directory:
             monitor = LiveTrafficMonitor(IncidentStore(Path(directory) / "traffic.sqlite3"))
