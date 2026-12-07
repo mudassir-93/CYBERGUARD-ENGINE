@@ -40,10 +40,10 @@ of presenting a false running state.
 
 An `Operation not permitted` or `Permission denied` capture error means the
 host does not grant packet-capture privileges. The dashboard reports capture
-as stopped and explains the host requirements. Some hosted Linux sandboxes,
-including Instabox, do not provide the raw-packet permissions needed for real
-capture; the simulator remains usable there. Run the backend on an authorized
-machine with the required privileges to capture real traffic.
+as stopped and explains the host requirements. Hosted Linux sandboxes may
+restrict raw packet capture; this Instabox deployment was verified with
+libpcap and a narrowly scoped `CAP_NET_RAW` capability. Run the backend on an
+authorized machine with the required privileges to capture real traffic.
 
 The Live Monitoring screen also embeds the interactive **Network Simulator**
 for demonstrations. Its synthetic route events and event stream are separate
@@ -86,10 +86,32 @@ brute-force scenario remains simulation-only. NAT, asymmetric routing, packet
 offload, interface selection, VLAN decoding, and capture drops can affect
 what is observed. A high packet rate is not by itself proof of a DoS attack.
 
+When a live heuristic creates a detection, CyberGuard checks its source and
+destination against the local threat-indicator catalog and stores any exact
+matches with the detection evidence. This enriches detected activity; it does
+not create a standalone alert for every packet that matches an IOC. Imported
+indicators can also be stale or produce false positives. ThreatFox freshness
+depends on an operator running the sync endpoint; no periodic feed refresh is
+currently configured.
+
+The ML scoring API is still a separate workflow and is not invoked by packet
+capture. Its current feature schema includes failed authentication attempts,
+which passive packet metadata cannot determine; train and validate an
+appropriate model on representative, consented telemetry before connecting it
+to live events. The local AI analyst explains persisted incidents on demand,
+and RAG answers questions from indexed documents; neither is run for every
+packet. Incident triage is manual and no firewall block or host quarantine is
+performed.
+
 The Live Monitoring dashboard refreshes this rolling traffic data every three
 seconds. It shows packets per second, bytes per second, and the protocol mix;
 when capture is stopped it explains that live data collection must be started.
 No sample traffic is generated for the chart.
+
+Capture sees only traffic visible to the selected host interface. Monitoring a
+whole network requires an authorized sensor on that network or traffic mirrored
+to it (for example, through a SPAN/TAP); this VM's capture is not a view of
+every device on the user's LAN.
 
 This is a development foundation, not a production network sensor or IPS.
 

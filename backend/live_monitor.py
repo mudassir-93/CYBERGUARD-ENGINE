@@ -12,7 +12,7 @@ import threading
 import time
 from collections import defaultdict, deque
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from incidents import IncidentStore
 
@@ -214,8 +214,13 @@ def _interface_operstate(name: str) -> str | None:
 class LiveTrafficMonitor:
     """Owns one optional Scapy sniffer and forwards metadata detections to SQLite."""
 
-    def __init__(self, store: IncidentStore):
+    def __init__(
+        self,
+        store: IncidentStore,
+        indicator_matcher: Callable[[dict[str, Any]], list[dict[str, Any]]] | None = None,
+    ):
         self.store = store
+        self.indicator_matcher = indicator_matcher
         self._lock = threading.RLock()
         self._sniffer = None
         self._interface = None
@@ -345,6 +350,17 @@ class LiveTrafficMonitor:
                 self._record_traffic(observation)
                 detections = self._engine.process(observation)
             for detection in detections:
+                if self.indicator_matcher is not None:
+                    try:
+                        matches = self.indicator_matcher(detection)
+                    except Exception as error:
+                        with self._lock:
+                            self._ingest_errors += 1
+                            self._last_error = f"Threat-intelligence enrichment failed: {error}"[:500]
+                    else:
+                        if matches:
+                            detection["evidence"]["threat_intel_matches"] = matches[:20]
+                            detection["evidence"]["threat_intel_matches_truncated"] = len(matches) > 20
                 self.store.ingest(detection)
                 with self._lock:
                     self._detections += 1

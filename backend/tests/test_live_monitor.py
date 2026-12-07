@@ -3,12 +3,13 @@ import sys
 import unittest
 import tempfile
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from live_monitor import DetectionWindowEngine, LiveTrafficMonitor, list_capture_interfaces, packet_observation
 from incidents import IncidentStore
+from threat_intel import ThreatIntelStore
 
 # Scapy is an optional dependency. The packet-adapter tests exercise real Scapy
 # packet objects, so they must skip cleanly when Scapy is not installed instead
@@ -239,6 +240,69 @@ class LivePacketAdapterTests(unittest.TestCase):
             incidents = store.list_incidents()
             self.assertEqual(len(incidents), 1)
             self.assertEqual(incidents[0]["type"], "lateral_movement")
+
+    def test_live_detection_persists_matching_threat_intel(self):
+        from scapy.layers.inet import IP, TCP
+
+        class FakeSniffer:
+            instance = None
+            def __init__(self, **kwargs):
+                self.callback = kwargs["prn"]
+                self.running = False
+                self.exception = None
+                FakeSniffer.instance = self
+            def start(self):
+                self.running = True
+            def stop(self):
+                self.running = False
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = IncidentStore(Path(directory) / "live.sqlite3")
+            intel = ThreatIntelStore(store.database_path, incident_store=store)
+            intel.import_indicators([{
+                "type": "ip", "value": "10.0.0.20", "source": "test-feed",
+                "confidence": 95, "severity": "high",
+            }])
+            monitor = LiveTrafficMonitor(store, indicator_matcher=intel.match_incident)
+            with patch("scapy.all.AsyncSniffer", FakeSniffer), patch(
+                "live_monitor.list_capture_interfaces",
+                return_value=[{"name": "test0", "description": "Test"}],
+            ):
+                monitor.start("test0")
+                for destination in ("10.0.0.2", "10.0.0.3", "10.0.0.4"):
+                    FakeSniffer.instance.callback(
+                        IP(src="10.0.0.20", dst=destination) / TCP(dport=445, flags="S")
+                    )
+
+            incident = store.list_incidents()[0]
+            matches = incident["evidence"]["observations"][0]["threat_intel_matches"]
+            self.assertEqual([(item["type"], item["value"]) for item in matches], [
+                ("ip", "10.0.0.20"),
+            ])
+
+    def test_live_detection_survives_threat_intel_lookup_failure(self):
+        from live_monitor import DetectionWindowEngine
+
+        with tempfile.TemporaryDirectory() as directory:
+            store = IncidentStore(Path(directory) / "live.sqlite3")
+            monitor = LiveTrafficMonitor(
+                store,
+                indicator_matcher=Mock(side_effect=RuntimeError("IOC database unavailable")),
+            )
+            monitor._engine = DetectionWindowEngine(lateral_threshold=1, dos_threshold=999)
+            observation = {
+                "source_ip": "10.0.0.20", "destination_ip": "10.0.0.2",
+                "protocol": "TCP", "destination_port": 445, "tcp_syn": True,
+                "packet_bytes": 64,
+            }
+            with patch("live_monitor.packet_observation", return_value=observation):
+                monitor._on_packet(object())
+
+            status = monitor.status()
+            incidents = store.list_incidents()
+            self.assertEqual(len(incidents), 1)
+            self.assertEqual(status["ingest_errors"], 1)
+            self.assertIn("Threat-intelligence enrichment failed", status["last_error"])
 
     def test_invalid_interface_is_rejected_before_capture(self):
         with tempfile.TemporaryDirectory() as directory:

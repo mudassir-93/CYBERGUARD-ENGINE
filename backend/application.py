@@ -61,7 +61,10 @@ class CyberGuardApplication:
         self.incidents = incident_store or default_store()
         self.threat_intelligence = threat_intel or ThreatIntelStore(self.incidents.database_path, incident_store=self.incidents)
         self.knowledge = knowledge_store or KnowledgeBaseStore(self.incidents.database_path)
-        self.live_monitor = live_monitor or LiveTrafficMonitor(self.incidents)
+        self.live_monitor = live_monitor or LiveTrafficMonitor(
+            self.incidents,
+            indicator_matcher=self.threat_intelligence.match_incident,
+        )
         self._settings_store = settings_store or RuntimeSettingsStore(
             self.incidents.database_path.parent / "settings.sqlite3"
         )

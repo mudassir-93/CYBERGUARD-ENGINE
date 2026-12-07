@@ -53,6 +53,31 @@ class ApplicationCompositionTests(unittest.TestCase):
             feed.return_value.fetch.assert_called_once_with(days=2)
             application.close()
 
+    def test_live_detection_uses_application_threat_intel_store(self):
+        from live_monitor import DetectionWindowEngine
+
+        with tempfile.TemporaryDirectory() as directory:
+            application = create_application(directory)
+            application.threat_intelligence.import_indicators([{
+                "type": "ip", "value": "10.1.1.2", "source": "test-feed",
+                "confidence": 95, "severity": "high",
+            }])
+            application.live_monitor._engine = DetectionWindowEngine(
+                lateral_threshold=1, dos_threshold=999
+            )
+            observation = {
+                "source_ip": "10.1.1.2", "destination_ip": "10.1.1.3",
+                "protocol": "TCP", "destination_port": 443, "tcp_syn": True,
+                "packet_bytes": 64,
+            }
+            with patch("live_monitor.packet_observation", return_value=observation):
+                application.live_monitor._on_packet(object())
+
+            incident = application.incidents.list_incidents()[0]
+            matches = incident["evidence"]["observations"][0]["threat_intel_matches"]
+            self.assertEqual([item["value"] for item in matches], ["10.1.1.2"])
+            application.close()
+
     def test_factory_creates_isolated_application_database(self):
         with tempfile.TemporaryDirectory() as directory:
             application = create_application(directory)
