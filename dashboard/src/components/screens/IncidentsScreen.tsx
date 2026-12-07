@@ -107,10 +107,13 @@ export function IncidentsScreen() {
           <p className="text-sm text-muted-foreground">
             {summary ? `${summary.open} open · ${summary.critical} critical · ${summary.total} total` : "Loading…"}
           </p>
+          <p className="text-xs text-muted-foreground">
+            Refresh reloads the incident list for the selected status filter.
+          </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={load}>
-            <RefreshCw className="h-4 w-4" /> Refresh
+            <RefreshCw className="h-4 w-4" /> Refresh incidents
           </Button>
           <Button variant="outline" onClick={runSimulation}>
             <Play className="h-4 w-4" /> Run C++ simulation

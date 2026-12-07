@@ -91,7 +91,7 @@ export function ThreatIntelScreen() {
               className="w-20"
             />
             <Button variant="outline" onClick={syncThreatFox}>
-              <RefreshCw className="h-4 w-4" /> Sync ThreatFox
+              <RefreshCw className="h-4 w-4" /> Sync ThreatFox feed
             </Button>
           </div>
         </CardContent>

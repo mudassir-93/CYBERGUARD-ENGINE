@@ -141,12 +141,12 @@ export function LiveMonitoringScreen() {
             </Button>
             <Button variant="ghost" onClick={() => void refresh()} disabled={captureAction !== null || refreshing}>
               <RefreshCw className={`h-4 w-4${refreshing ? " animate-spin" : ""}`} />
-              {refreshing ? "Refreshing..." : "Refresh"}
+              {refreshing ? "Refreshing capture status..." : "Refresh capture status"}
             </Button>
           </div>
           <p aria-live="polite" className="text-xs text-muted-foreground">
             {lastUpdated
-              ? `Auto-refreshes every 3 seconds · Last updated ${lastUpdated.toLocaleTimeString()}`
+              ? `Updates capture status, interface options, and packet counters · Auto-refreshes every 3 seconds · Last updated ${lastUpdated.toLocaleTimeString()}`
               : "Loading capture status and interfaces..."}
           </p>
           <p role="status" className="text-sm text-muted-foreground">
