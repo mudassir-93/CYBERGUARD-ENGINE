@@ -91,6 +91,10 @@ The optional hosted layout serves the React dashboard from Vercel and forwards a
 
 The dashboard fails closed when authentication or shared rate-limit configuration is absent. The login limiter allows five failed attempts per client IP in a 15-minute window, using Upstash Redis so limits are shared across serverless instances; successful authentication clears that IP's failed-attempt counter. Ollama must be separately hosted and reachable from the backend; local `localhost` Ollama URLs will not point to the user's computer. Live packet capture may be unavailable on hosted infrastructure due to interface/permission limits and is intentionally reported as unavailable instead of simulated. Multi-user authorization is not implemented, so this remains an educational demonstration rather than a production identity system. Keep all secrets in the hosting providers' environment settings, never in Vite `VITE_*` variables or committed files.
 
+### Private Instabox preview
+
+For a demo served through an Instabox private port, build with `VITE_CYBERGUARD_PRIVATE_PREVIEW=true` and publish the dashboard port with `instabox port publish <box> 4173 --private`. This skips the dashboard's Vercel login only on HTTPS `*.instabox.tech` hosts; the private Instabox token link is then the sole access control for the dashboard and its proxied API. Never publish this port publicly or share the token link beyond trusted viewers. This option is disabled by default and does not change Vercel deployments.
+
 ## Repo structure
 
 ```text

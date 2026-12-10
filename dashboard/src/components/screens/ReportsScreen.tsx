@@ -174,8 +174,7 @@ export function ReportsScreen() {
         <div>
           <h1 className="text-2xl font-bold">Reports</h1>
           <p className="text-sm text-muted-foreground">
-            Incident activity from SQLite and model evaluation from the selected labeled dataset. Refresh reloads
-            incident analytics, anomaly datasets, and that evaluation.
+            Incident activity from SQLite and model evaluation from the selected labeled dataset.
           </p>
         </div>
         <Button
@@ -185,7 +184,7 @@ export function ReportsScreen() {
           aria-label="Refresh reports"
         >
           <RefreshCw className="h-4 w-4" />
-          Refresh reports
+          Refresh
         </Button>
       </div>
 

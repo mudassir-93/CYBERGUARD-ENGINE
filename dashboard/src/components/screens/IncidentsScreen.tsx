@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { RefreshCw, Play } from "lucide-react"
 import { api, type Incident, type IncidentsResponse } from "@/lib/api/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -107,13 +107,10 @@ export function IncidentsScreen() {
           <p className="text-sm text-muted-foreground">
             {summary ? `${summary.open} open · ${summary.critical} critical · ${summary.total} total` : "Loading…"}
           </p>
-          <p className="text-xs text-muted-foreground">
-            Refresh reloads the incident list for the selected status filter.
-          </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={load}>
-            <RefreshCw className="h-4 w-4" /> Refresh incidents
+            <RefreshCw className="h-4 w-4" /> Refresh
           </Button>
           <Button variant="outline" onClick={runSimulation}>
             <Play className="h-4 w-4" /> Run C++ simulation

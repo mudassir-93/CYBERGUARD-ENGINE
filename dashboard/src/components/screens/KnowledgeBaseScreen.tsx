@@ -169,14 +169,10 @@ export function KnowledgeBaseScreen() {
           <p className="text-sm text-muted-foreground">
             Manage local rules, guides, procedures, threat notes, and persisted incident evidence.
           </p>
-          <p className="text-xs text-muted-foreground">
-            Refresh reloads entries and incident evidence for the current search and filters.
-          </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => void load()} disabled={loading}>
-            <RefreshCw className={`h-4 w-4${loading ? " animate-spin" : ""}`} />
-            {loading ? "Refreshing knowledge..." : "Refresh knowledge"}
+            <RefreshCw className="h-4 w-4" /> Refresh
           </Button>
           {view !== "incident_evidence" && (
             <Button onClick={startCreate}>

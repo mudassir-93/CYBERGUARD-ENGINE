@@ -47,8 +47,14 @@ const NAV_ITEMS = [
 type ScreenId = (typeof NAV_ITEMS)[number]["id"]
 
 function requiresHostedAuthentication() {
+  const hostname = window.location.hostname.toLowerCase()
   const loopbackHosts = ["localhost", "127.0.0.1", "::1", "[::1]"]
-  return import.meta.env.PROD && !loopbackHosts.includes(window.location.hostname)
+  const privateInstaboxPreview =
+    import.meta.env.VITE_CYBERGUARD_PRIVATE_PREVIEW === "true"
+    && window.location.protocol === "https:"
+    && hostname.endsWith(".instabox.tech")
+
+  return import.meta.env.PROD && !loopbackHosts.includes(hostname) && !privateInstaboxPreview
 }
 
 const SCREENS: Record<ScreenId, () => React.JSX.Element> = {

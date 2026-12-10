@@ -1,0 +1,86 @@
+{
+  "generated_at": "2026-12-04T08:08:56.368961+00:00",
+  "nodes": {
+    "backend_incidents_incidentstore": {
+      "code_fingerprint": "bd31f4b41e3c32a81d47e4e4b6492ac33c409bcac42f127d0412bb3efcc641ba",
+      "label": "IncidentStore",
+      "last": "2026-12-04T08:00:52.530861+00:00",
+      "provenance": [
+        {
+          "date": "2026-12-04T08:00:52.530861+00:00",
+          "outcome": "useful",
+          "q": "Incident Management mai failed to fetch issue aara isko fix kro and sab working mai ho"
+        }
+      ],
+      "score": 0.999870621,
+      "source_file": "backend/incidents.py",
+      "status": "tentative",
+      "uses": 1
+    },
+    "backend_incidents_incidentstore_list_incidents": {
+      "code_fingerprint": "bd31f4b41e3c32a81d47e4e4b6492ac33c409bcac42f127d0412bb3efcc641ba",
+      "label": ".list_incidents()",
+      "last": "2026-12-04T08:00:52.530861+00:00",
+      "provenance": [
+        {
+          "date": "2026-12-04T08:00:52.530861+00:00",
+          "outcome": "useful",
+          "q": "Incident Management mai failed to fetch issue aara isko fix kro and sab working mai ho"
+        }
+      ],
+      "score": 0.999870621,
+      "source_file": "backend/incidents.py",
+      "status": "tentative",
+      "uses": 1
+    },
+    "dashboard_api_incidents_id": {
+      "code_fingerprint": "0b4368a5674855e19ecd424c1fbaa3676d1e65376aac1f6bcc9e49b0a1aa9bb3",
+      "label": "api/incidents/[id].js",
+      "last": "2026-12-04T08:00:52.530861+00:00",
+      "provenance": [
+        {
+          "date": "2026-12-04T08:00:52.530861+00:00",
+          "outcome": "useful",
+          "q": "Incident Management mai failed to fetch issue aara isko fix kro and sab working mai ho"
+        }
+      ],
+      "score": 0.999870621,
+      "source_file": "dashboard/api/incidents/[id].js",
+      "status": "tentative",
+      "uses": 1
+    },
+    "dashboard_src_lib_api_client_incidentsresponse": {
+      "code_fingerprint": "6c753cd963077b26b898c49009384beb0f7808168e973e004ad45b825b8c5689",
+      "label": "IncidentsResponse",
+      "last": "2026-12-04T08:00:52.530861+00:00",
+      "provenance": [
+        {
+          "date": "2026-12-04T08:00:52.530861+00:00",
+          "outcome": "useful",
+          "q": "Incident Management mai failed to fetch issue aara isko fix kro and sab working mai ho"
+        }
+      ],
+      "score": 0.999870621,
+      "source_file": "dashboard/src/lib/api/client.ts",
+      "status": "tentative",
+      "uses": 1
+    },
+    "dashboard_src_lib_api_client_request": {
+      "code_fingerprint": "6c753cd963077b26b898c49009384beb0f7808168e973e004ad45b825b8c5689",
+      "label": "request()",
+      "last": "2026-12-04T08:00:52.530861+00:00",
+      "provenance": [
+        {
+          "date": "2026-12-04T08:00:52.530861+00:00",
+          "outcome": "useful",
+          "q": "Incident Management mai failed to fetch issue aara isko fix kro and sab working mai ho"
+        }
+      ],
+      "score": 0.999870621,
+      "source_file": "dashboard/src/lib/api/client.ts",
+      "status": "tentative",
+      "uses": 1
+    }
+  },
+  "version": 1
+}

@@ -16,11 +16,9 @@ export function SimulatorScreen(props?: { embedded?: boolean }) {
   const [events, setEvents] = useState<SimulatorEvent[]>([])
   const [message, setMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [loading, setLoading] = useState(true)
   const hosts = topology?.nodes.filter((node) => node.kind === "host") ?? []
 
-  const load = useCallback(async (showLoading = true) => {
-    if (showLoading) setLoading(true)
+  const load = useCallback(async () => {
     try {
       const [nextTopology, history] = await Promise.all([
         api.simulatorTopology(),
@@ -33,13 +31,11 @@ export function SimulatorScreen(props?: { embedded?: boolean }) {
       setMessage(null)
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Unable to load simulator")
-    } finally {
-      setLoading(false)
     }
   }, [])
 
   useEffect(() => {
-    void load(false)
+    void load()
   }, [load])
 
   async function routePacket() {
@@ -141,14 +137,10 @@ export function SimulatorScreen(props?: { embedded?: boolean }) {
             <Button onClick={() => void routePacket()} disabled={busy || !topology}>
               <Play className="h-4 w-4" /> Route packet
             </Button>
-            <Button variant="outline" onClick={() => void load()} disabled={busy || loading}>
-              <RefreshCw className={`h-4 w-4${loading ? " animate-spin" : ""}`} />
-              {loading ? "Refreshing network & events..." : "Refresh network & events"}
+            <Button variant="outline" onClick={() => void load()} disabled={busy}>
+              <RefreshCw className="h-4 w-4" /> Refresh
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Reloads configured devices and links, plus saved simulation events.
-          </p>
         </CardContent>
       </Card>
 

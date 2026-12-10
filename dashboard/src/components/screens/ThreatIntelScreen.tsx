@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { RefreshCw, Download } from "lucide-react"
 import { api, type Indicator } from "@/lib/api/client"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -91,7 +91,7 @@ export function ThreatIntelScreen() {
               className="w-20"
             />
             <Button variant="outline" onClick={syncThreatFox}>
-              <RefreshCw className="h-4 w-4" /> Sync ThreatFox feed
+              <RefreshCw className="h-4 w-4" /> Sync ThreatFox
             </Button>
           </div>
         </CardContent>
